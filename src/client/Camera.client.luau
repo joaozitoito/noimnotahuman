@@ -3,7 +3,7 @@ local RunService = game:GetService("RunService")
 local camera = workspace.CurrentCamera
 
 local POSICAO = Vector3.new(0, 6, 4) -- logo atrás da janela (parede da frente em Z = 1.5)
-local ALVO = Vector3.new(0, 4.5, -60) -- fim da trilha
+local ALVO = Vector3.new(0, -6, -60) -- olha um pouco pra baixo: o visitante fica acima do laudo (zona 20–55%)
 local FOV = 70
 
 -- o Roblox reseta a câmera quando o personagem nasce; reaplica todo frame (barato)

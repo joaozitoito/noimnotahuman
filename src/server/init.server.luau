@@ -1,10 +1,16 @@
 -- Loop principal: fila na trilha -> anda até a janela -> inspeção -> veredito -> próximo.
--- Por enquanto só andarilhos (a ponte do TikTok entra depois em Fila.adicionar).
+-- Por enquanto só andarilhos (a ponte do TikTok entra depois).
 local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local RagdollPhysics = require(ReplicatedStorage.Shared.RagdollPhysics)
+local Evaluator = require(script.Evaluator)
+
+-- servidor manda, cliente desenha (laudo, roleta, carimbo)
+local Fx = Instance.new("RemoteEvent")
+Fx.Name = "Fx"
+Fx.Parent = ReplicatedStorage
 
 local pasta = Instance.new("Folder")
 pasta.Name = "Visitantes"
@@ -13,7 +19,7 @@ pasta.Parent = workspace
 local rng = Random.new()
 
 -- avatar real pelo UserId; qualquer erro = avatar padrão (o loop nunca para)
-local function carregarAvatar(userId: number?): Model
+local function carregarAvatar(userId: number?): (Model, HumanoidDescription?)
 	local desc
 	if userId then
 		local ok, d = pcall(Players.GetHumanoidDescriptionFromUserId, Players, userId)
@@ -23,8 +29,9 @@ local function carregarAvatar(userId: number?): Model
 	if not ok then
 		warn("falhou criar rig:", rig)
 		rig = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+		desc = nil
 	end
-	return rig
+	return rig, desc
 end
 
 local function plaquinha(rig: Model, texto: string)
@@ -68,10 +75,20 @@ local function virarPara(rig: Model, alvo: Vector3)
 	end
 end
 
+-- laudo de cada visitante, calculado enquanto ele espera na fila (GetProductInfo demora)
+local laudos: { [Model]: any } = {}
+
 -- cria um visitante lá no fundo da trilha
 local function novoVisitante(): Model
 	local id = Config.ANDARILHOS[rng:NextInteger(1, #Config.ANDARILHOS)]
-	local rig = carregarAvatar(id)
+	local rig, desc = carregarAvatar(id)
+	task.spawn(function()
+		local ok, nome = pcall(Players.GetNameFromUserIdAsync, Players, id)
+		local laudo = Evaluator.avaliar(desc)
+		laudo.sujeito = "@ANDARILHO"
+		laudo.roblox = (desc and ok) and nome or "—"
+		laudos[rig] = laudo
+	end)
 	rig.Name = "Andarilho"
 	plaquinha(rig, "ANDARILHO")
 	local hum = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
@@ -122,9 +139,29 @@ while true do
 		andar(rig, Config.MARCA)
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
 
-		task.wait(Config.TEMPO_INSPECAO + Config.TEMPO_ROLETA)
-		local aprovado = rng:NextNumber() < Config.CHANCE_BASE
-		print(aprovado and "HUMANO" or "VISITANTE", rig.Name)
+		local espera = os.clock() + 2
+		while not laudos[rig] and os.clock() < espera do task.wait(0.1) end
+		local laudo = laudos[rig] or Evaluator.avaliar(nil)
+		laudos[rig] = nil
+		local aprovado = laudo.aprovado
+
+		Fx:FireAllClients("laudo", laudo)
+		task.wait(Config.TEMPO_INSPECAO)
+
+		-- roleta: zona HUMANO = [0, chance]; o ponteiro para no resultado já decidido
+		local c = laudo.chance
+		local alvo
+		local quase = rng:NextNumber() < Config.CHANCE_QUASE
+		if aprovado then
+			alvo = quase and c - 0.015 or c * rng:NextNumber(0.1, 0.85)
+		else
+			alvo = quase and c + 0.015 or c + (1 - c) * rng:NextNumber(0.15, 0.9)
+		end
+		Fx:FireAllClients("roleta", { chance = c, alvo = math.clamp(alvo, 0.01, 0.99), quase = quase })
+		task.wait(Config.TEMPO_ROLETA)
+
+		Fx:FireAllClients("veredito", { aprovado = aprovado })
+		print(aprovado and "HUMANO" or "VISITANTE", laudo.roblox, laudo.preco, laudo.classe, math.floor(c * 100) .. "%")
 
 		if aprovado then
 			task.spawn(function()

@@ -18,7 +18,17 @@ return {
 	FORCA_VOO = Vector3.new(15, 95, -70), -- pra cima, pouco pro lado (a tela 9:16 é estreita) e pra trás (quintal)
 	SUMIR_DEPOIS = 3,
 
-	CHANCE_BASE = 0.5, -- placeholder até o Evaluator (preço + anomalias)
+	-- veredito (seção 5): faixa de preço -> classificação e chance base de ser humano
+	FAIXAS_PRECO = {
+		{ ate = 15, nome = "POBRETÃO", chance = 0.45 },
+		{ ate = 250, nome = "CIDADÃO COMUM", chance = 0.55 },
+		{ ate = 1500, nome = "ARRUMADINHO", chance = 0.50 },
+		{ ate = math.huge, nome = "OSTENTAÇÃO", chance = 0.35 },
+	},
+	ID_HEADLESS = 134082579, -- Headless Horseman (cabeça)
+	ID_KORBLOX = 139607718, -- Korblox Deathspeaker (perna direita)
+	LIMITE_ESCURO = 0.15, -- brilho médio das cores do corpo abaixo disso = ESCURO DEMAIS
+	CHANCE_QUASE = 0.25, -- roleta para colada na borda da zona ("POR UM FIO!")
 
 	-- fila vazia: andarilhos (UserIds conhecidos); falhou carregar = avatar padrão
 	ANDARILHOS = { 1, 156, 261, 3, 16 },
