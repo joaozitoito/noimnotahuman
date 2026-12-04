@@ -84,9 +84,9 @@
       "Brilho": {
         "$className": "BloomEffect",
         "$properties": {
-          "Intensity": 1,
+          "Intensity": 0.6,
           "Size": 24,
-          "Threshold": 0.9
+          "Threshold": 2.2
         }
       }
     },

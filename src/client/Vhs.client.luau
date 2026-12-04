@@ -78,15 +78,14 @@ local function texto(pos: UDim2, s: string): TextLabel
 	return t
 end
 local cam = texto(UDim2.fromScale(0.05, 0.09), "● REC  CAM 01 — JANELA")
-local hora = texto(UDim2.fromScale(0.05, 0.13), "03:17:00")
+local hora = texto(UDim2.fromScale(0.05, 0.13), "")
 
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
--- relógio falso começando 03:17 e o REC piscando
-local inicio = os.clock()
+-- relógio com a hora do aparelho e o REC piscando
 while true do
-	local s = math.floor(os.clock() - inicio) + 3 * 3600 + 17 * 60
-	hora.Text = string.format("%02d:%02d:%02d", (s // 3600) % 24, (s // 60) % 60, s % 60)
-	cam.TextTransparency = (s % 2 == 0) and 0 or 0.6
+	local t = os.date("*t")
+	hora.Text = string.format("%02d:%02d:%02d", t.hour, t.min, t.sec)
+	cam.TextTransparency = (t.sec % 2 == 0) and 0 or 0.6
 	task.wait(1)
 end
