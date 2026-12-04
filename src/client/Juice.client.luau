@@ -169,21 +169,55 @@ local function scan(rig: Model)
 	tween(h, 0.6, { FillTransparency = 1, OutlineTransparency = 0.4 })
 end
 
--- chuva de dinheiro: notas e moedas caindo pela tela toda + estouro do meio
-local DINHEIRO = { "💵", "💵", "💰", "🪙", "💸" }
+-- chuva de dinheiro (igual ao Figma): notas verdes e moedas R$ caindo pela tela toda + estouro do meio
+-- x/tamanho relativos à área 9:16 do meio (a tela de PC é mais larga)
+local function ax(x: number): number
+	local s = gui.AbsoluteSize
+	return 0.5 + (x - 0.5) * math.min(s.Y * 9 / 16, s.X) / s.X
+end
+
 local function nota(x: number, y: number, alvoY: number, dur: number, tam: number)
-	local n = Instance.new("TextLabel")
-	n.BackgroundTransparency = 1
-	n.Text = DINHEIRO[rng:NextInteger(1, #DINHEIRO)]
-	n.TextScaled = true
+	tam *= 9 / 16
+	local moeda = rng:NextNumber() < 0.35
+	local n = Instance.new(moeda and "TextLabel" or "Frame")
 	n.AnchorPoint = Vector2.new(0.5, 0.5)
-	n.Size = UDim2.fromScale(tam, tam)
-	n.SizeConstraint = Enum.SizeConstraint.RelativeXX
-	n.Position = UDim2.fromScale(x, y)
-	n.Rotation = rng:NextNumber(-40, 40)
+	n.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	n.Position = UDim2.fromScale(ax(x), y)
+	n.Rotation = rng:NextNumber(-60, 60)
+	n.BorderSizePixel = 0
+	local canto = Instance.new("UICorner")
+	local aro = Instance.new("UIStroke")
+	aro.Thickness = 2
+	aro.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	if moeda then
+		n.Size = UDim2.fromScale(tam * 0.6, tam * 0.6)
+		n.BackgroundColor3 = Color3.fromRGB(255, 205, 60)
+		n.Font = Enum.Font.GothamBlack
+		n.Text = "R$"
+		n.TextScaled = true
+		n.TextColor3 = Color3.fromRGB(122, 76, 0)
+		canto.CornerRadius = UDim.new(1, 0)
+		aro.Color = Color3.fromRGB(138, 90, 0)
+	else
+		n.Size = UDim2.fromScale(tam, tam * 0.5)
+		n.BackgroundColor3 = Color3.fromRGB(95, 191, 90)
+		canto.CornerRadius = UDim.new(0.1, 0)
+		aro.Color = Color3.fromRGB(46, 122, 43)
+		local bola = Instance.new("Frame")
+		bola.AnchorPoint = Vector2.new(0.5, 0.5)
+		bola.Position = UDim2.fromScale(0.5, 0.5)
+		bola.Size = UDim2.fromScale(0.3, 0.6)
+		bola.BackgroundColor3 = Color3.fromRGB(191, 240, 181)
+		local cb = Instance.new("UICorner")
+		cb.CornerRadius = UDim.new(1, 0)
+		cb.Parent = bola
+		bola.Parent = n
+	end
+	canto.Parent = n
+	aro.Parent = n
 	n.Parent = gui
 	tween(n, dur, {
-		Position = UDim2.fromScale(x + rng:NextNumber(-0.12, 0.12), alvoY),
+		Position = UDim2.fromScale(ax(x + rng:NextNumber(-0.12, 0.12)), alvoY),
 		Rotation = n.Rotation + rng:NextNumber(-200, 200),
 	}, Enum.EasingStyle.Linear)
 	task.delay(dur, n.Destroy, n)
@@ -193,11 +227,11 @@ local function chuvaDeDinheiro(preco: number)
 	local qtd = math.clamp(20 + math.floor(preco / 25), 20, 70)
 	-- estouro do centro (onde o visitante está)
 	for _ = 1, math.floor(qtd / 3) do
-		nota(0.5 + rng:NextNumber(-0.05, 0.05), 0.38, rng:NextNumber(-0.1, 1.1), rng:NextNumber(0.6, 1.1), rng:NextNumber(0.05, 0.09))
+		nota(0.5 + rng:NextNumber(-0.05, 0.05), 0.38, rng:NextNumber(-0.1, 1.1), rng:NextNumber(0.6, 1.1), rng:NextNumber(0.08, 0.13))
 	end
 	-- chuva
 	for _ = 1, qtd do
-		task.delay(rng:NextNumber(0, Config.TEMPO_VEREDITO), nota, rng:NextNumber(0.05, 0.95), -0.05, 1.1, rng:NextNumber(1.2, 2), rng:NextNumber(0.04, 0.08))
+		task.delay(rng:NextNumber(0, Config.TEMPO_VEREDITO), nota, rng:NextNumber(0.05, 0.95), -0.05, 1.1, rng:NextNumber(1.2, 2), rng:NextNumber(0.07, 0.12))
 	end
 end
 
@@ -236,9 +270,9 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 	elseif tipo == "laudo" then
 		-- inspeção: luz falha e a câmera aproxima devagar (zoom digital)
 		task.spawn(piscarLuz)
-		zoom(14, 2, Enum.EasingStyle.Sine)
+		zoom(5, 2, Enum.EasingStyle.Sine)
 	elseif tipo == "roleta" then
-		zoom(20, 1.4, Enum.EasingStyle.Sine)
+		zoom(9, 1.4, Enum.EasingStyle.Sine)
 	elseif tipo == "veredito" then
 		if dados.ouro then
 			-- avatar caro e deu sorte: dourado + chuva de dinheiro

@@ -59,6 +59,12 @@ local function painel(parent: Instance, pos: UDim2, size: UDim2): Frame
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0.12, 0)
 	c.Parent = f
+	local b = Instance.new("UIStroke")
+	b.Color = Color3.new(1, 1, 1)
+	b.Transparency = 0.86
+	b.Thickness = 2
+	b.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	b.Parent = f
 	f.Parent = parent
 	return f
 end
@@ -85,12 +91,17 @@ local function moeda(parent: Instance, pos: UDim2, size: UDim2)
 	c.Parent = m
 	local q = Instance.new("UIAspectRatioConstraint")
 	q.Parent = m
+	local aro = Instance.new("UIStroke")
+	aro.Color = Color3.fromRGB(138, 90, 0)
+	aro.Thickness = 2
+	aro.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	aro.Parent = m
 	m.Parent = parent
 	return m
 end
 
 -- ficha do sujeito (canto superior esquerdo, abaixo do REC/relógio)
-local ficha = painel(area, UDim2.fromScale(0.04, 0.175), UDim2.fromScale(0.6, 0.135))
+local ficha = painel(area, UDim2.fromScale(0.04, 0.172), UDim2.fromScale(0.56, 0.12))
 ficha.Visible = false
 local fichaEscala = escalaDe(ficha)
 
@@ -111,13 +122,18 @@ foto.Size = UDim2.fromScale(0.3, 0.38)
 foto.BackgroundColor3 = Color3.fromRGB(40, 50, 60)
 foto.BorderSizePixel = 0
 local fc = Instance.new("UICorner")
-fc.CornerRadius = UDim.new(0.25, 0)
+fc.CornerRadius = UDim.new(1, 0)
 fc.Parent = foto
+local aroFoto = Instance.new("UIStroke")
+aroFoto.Color = OURO
+aroFoto.Thickness = 3
+aroFoto.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+aroFoto.Parent = foto
 local fq = Instance.new("UIAspectRatioConstraint")
 fq.Parent = foto
 foto.Parent = ficha
-local nome = label(ficha, UDim2.fromScale(0.39, 0.56), UDim2.fromScale(0.58, 0.2), BRANCO, Enum.Font.GothamBold)
-local classe = label(ficha, UDim2.fromScale(0.39, 0.77), UDim2.fromScale(0.58, 0.16), OURO, Enum.Font.GothamBold)
+local nome = label(ficha, UDim2.fromScale(0.39, 0.56), UDim2.fromScale(0.58, 0.2), BRANCO, Enum.Font.GothamBlack)
+local classe = label(ficha, UDim2.fromScale(0.39, 0.77), UDim2.fromScale(0.58, 0.16), OURO, Enum.Font.GothamBlack)
 
 -- grade de itens (coluna à direita do visitante, antes da faixa dos botões do TikTok)
 local grade = Instance.new("Frame")
@@ -137,8 +153,8 @@ for i = 1, Config.MAX_ITENS do
 	img.Position = UDim2.fromScale(0.15, 0.02)
 	img.Size = UDim2.fromScale(0.7, 0.7)
 	img.Parent = t
-	local p = label(t, UDim2.fromScale(0.05, 0.7), UDim2.fromScale(0.9, 0.28), OURO, Enum.Font.GothamBlack)
-	p.TextXAlignment = Enum.TextXAlignment.Center
+	moeda(t, UDim2.fromScale(0.1, 0.75), UDim2.fromScale(0.2, 0.17))
+	local p = label(t, UDim2.fromScale(0.32, 0.72), UDim2.fromScale(0.6, 0.24), OURO, Enum.Font.GothamBlack)
 	tiles[i] = { frame = t, img = img, preco = p, escala = escalaDe(t) }
 end
 
@@ -161,12 +177,18 @@ local bordaR = Instance.new("UIStroke")
 bordaR.Color = BRANCO
 bordaR.Thickness = 2
 bordaR.Parent = roleta
+local cR = Instance.new("UICorner")
+cR.CornerRadius = UDim.new(1, 0)
+cR.Parent = roleta
 roleta.Parent = area
 
 local zona = Instance.new("Frame")
 zona.BackgroundColor3 = Color3.fromRGB(30, 170, 70)
 zona.BorderSizePixel = 0
 zona.Size = UDim2.fromScale(0.5, 1)
+local cZ = Instance.new("UICorner")
+cZ.CornerRadius = UDim.new(1, 0)
+cZ.Parent = zona
 zona.Parent = roleta
 
 local tH = label(roleta, UDim2.fromScale(0.02, 0.1), UDim2.fromScale(0.4, 0.8), BRANCO, Enum.Font.GothamBlack)
@@ -180,7 +202,10 @@ tV.ZIndex = 3
 local ponteiro = Instance.new("Frame")
 ponteiro.AnchorPoint = Vector2.new(0.5, 0.5)
 ponteiro.Position = UDim2.fromScale(0, 0.5)
-ponteiro.Size = UDim2.new(0, 6, 1.8, 0)
+ponteiro.Size = UDim2.new(0, 7, 1.8, 0)
+local cP = Instance.new("UICorner")
+cP.CornerRadius = UDim.new(1, 0)
+cP.Parent = ponteiro
 ponteiro.BackgroundColor3 = Color3.new(1, 1, 1)
 ponteiro.BorderSizePixel = 0
 ponteiro.ZIndex = 4
@@ -190,7 +215,10 @@ ponteiro.Parent = roleta
 local aviso = label(area, UDim2.fromScale(0.05, 0.735), UDim2.fromScale(0.83, 0.04), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
 aviso.TextXAlignment = Enum.TextXAlignment.Center
 
-local carimbo = label(area, UDim2.fromScale(0.08, 0.59), UDim2.fromScale(0.77, 0.09), VERDE, Enum.Font.GothamBlack)
+local carimbo = label(area, UDim2.fromScale(0.04, 0.58), UDim2.fromScale(0.85, 0.1), VERDE, Enum.Font.GothamBlack)
+local contorno = Instance.new("UIStroke")
+contorno.Thickness = 5
+contorno.Parent = carimbo
 carimbo.TextXAlignment = Enum.TextXAlignment.Center
 carimbo.TextStrokeColor3 = Color3.new(0, 0, 0)
 carimbo.ZIndex = 10

@@ -106,6 +106,7 @@ local function novoVisitante(): Model
 		local laudo = Evaluator.avaliar(desc)
 		laudo.sujeito = "@ANDARILHO"
 		laudo.roblox = (desc and ok) and nome or "—"
+		laudo.userId = desc and id or nil
 		laudos[rig] = laudo
 	end)
 	rig.Name = "Andarilho"
