@@ -240,12 +240,17 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 	elseif tipo == "roleta" then
 		zoom(20, 1.4, Enum.EasingStyle.Sine)
 	elseif tipo == "veredito" then
-		if dados.aprovado then
+		if dados.ouro then
+			-- avatar caro e deu sorte: dourado + chuva de dinheiro
 			piscar(Color3.fromRGB(255, 220, 90), 0.45, 0.6)
 			dourado(dados.rig)
 			chuvaDeDinheiro(dados.preco or 0)
 			confete()
 			zoom(8, 0.8)
+		elseif dados.aprovado then
+			piscar(Color3.fromRGB(80, 255, 140), 0.35, 0.6)
+			confete()
+			zoom(0, 0.8)
 		else
 			-- freeze (o servidor segura o arremesso 0,3 s) + flash vermelho + tremida + zoom-punch
 			if dados.rig then silhueta(dados.rig, Color3.fromRGB(255, 40, 40), 0.3) end

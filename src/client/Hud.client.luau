@@ -315,7 +315,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		carimbo.Rotation = dados.aprovado and -4 or 8
 		carimbo.Visible = true
 		pop(escala, 3, 0.35)
-		if dados.aprovado then pop(valorEscala, 1.6, 0.5) end
+		if dados.ouro then pop(valorEscala, 1.6, 0.5) end
 		task.wait(Config.TEMPO_VEREDITO - 0.2)
 		if giro == meu then esconderTudo() end
 	end

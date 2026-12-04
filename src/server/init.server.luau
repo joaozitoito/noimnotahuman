@@ -197,12 +197,13 @@ while true do
 		Fx:FireAllClients("roleta", { chance = c, alvo = math.clamp(alvo, 0.01, 0.99), quase = quase })
 		task.wait(Config.TEMPO_ROLETA)
 
-		Fx:FireAllClients("veredito", { aprovado = aprovado, rig = rig, preco = laudo.preco })
+		local ouro = aprovado and laudo.preco >= Config.OURO_MIN and rng:NextNumber() < Config.OURO_CHANCE
+		Fx:FireAllClients("veredito", { aprovado = aprovado, ouro = ouro, rig = rig, preco = laudo.preco })
 		print(aprovado and "HUMANO" or "VISITANTE", laudo.roblox, laudo.preco, laudo.classe, math.floor(c * 100) .. "%")
 
 		if aprovado then
 			task.spawn(function()
-				animar(rig, Config.ANIM_DANCA, Config.TEMPO_VEREDITO) -- dança dourado na chuva de dinheiro
+				animar(rig, ouro and Config.ANIM_DANCA or Config.ANIM_COMEMORAR, Config.TEMPO_VEREDITO) -- dança só no dourado
 				task.wait(Config.TEMPO_VEREDITO)
 				andar(rig, Config.PORTA)
 				rig:Destroy()

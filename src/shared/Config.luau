@@ -35,6 +35,8 @@ return {
 	},
 	ID_HEADLESS = 134082579, -- Headless Horseman (cabeça)
 	ID_KORBLOX = 139607718, -- Korblox Deathspeaker (perna direita)
+	OURO_MIN = 2000, -- chuva de dinheiro dourada: só avatar de 2k+ R$ aprovado...
+	OURO_CHANCE = 0.5, -- ...e mesmo assim é sorte
 	CHANCE_QUASE = 0.25, -- roleta para colada na borda da zona ("POR UM FIO!")
 
 	-- fila vazia: andarilhos (UserIds conhecidos); falhou carregar = avatar padrão
