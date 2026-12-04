@@ -75,6 +75,17 @@ spawn.Position = Vector3.new(0, 1.1, 8)
 spawn.Transparency = 1
 spawn.CanCollide = false
 spawn.Parent = casa
+-- luz fria da varanda em cima da Marca (pisca na inspeção, Juice.client)
+local lampada = part({ Name = "Lampada", Size = Vector3.new(1, 0.6, 1), CanCollide = false, Material = Enum.Material.Neon,
+	Color = Color3.fromRGB(255, 245, 220), CFrame = CFrame.lookAt(Vector3.new(0, 12.5, 0.5), Vector3.new(0, 0, -9)) }, casa)
+local spot = Instance.new("SpotLight")
+spot.Face = Enum.NormalId.Front
+spot.Angle = 55
+spot.Range = 30
+spot.Brightness = 4
+spot.Shadows = true
+spot.Color = Color3.fromRGB(230, 240, 255)
+spot.Parent = lampada
 casa.Parent = mapa
 task.wait()
 

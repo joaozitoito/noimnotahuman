@@ -66,10 +66,6 @@ function Evaluator.avaliar(desc: HumanoidDescription?)
 			table.insert(anomalias, "PERNA SUSPEITA")
 			chance -= 0.15
 		end
-		if desc.Face == 0 then
-			table.insert(anomalias, "SEM ROSTO")
-			chance -= 0.10
-		end
 		if escuro(desc) then
 			table.insert(anomalias, "ESCURO DEMAIS")
 			chance -= 0.10

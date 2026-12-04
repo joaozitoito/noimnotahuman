@@ -128,6 +128,20 @@ local function arremessar(rig: Model)
 	Debris:AddItem(rig, Config.SUMIR_DEPOIS)
 end
 
+-- animações padrão do Roblox (R15)
+local function animar(rig: Model, id: string, dur: number?)
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if not animator then return end
+	local a = Instance.new("Animation")
+	a.AnimationId = id
+	local ok, track = pcall(animator.LoadAnimation, animator, a)
+	if ok then
+		track:Play(0.15)
+		if dur then task.delay(dur, function() track:Stop(0.2) end) end
+	end
+end
+
 -- fila: os 4 primeiros ficam parados na trilha
 local fila: { Model } = {}
 
@@ -165,6 +179,7 @@ while true do
 		local aprovado = laudo.aprovado
 
 		Fx:FireAllClients("laudo", laudo)
+		animar(rig, Config.ANIM_OLHAR, Config.TEMPO_INSPECAO) -- olha em volta enquanto é inspecionado
 		task.wait(Config.TEMPO_INSPECAO)
 
 		-- roleta: zona HUMANO = [0, chance]; o ponteiro para no resultado já decidido
@@ -184,10 +199,13 @@ while true do
 
 		if aprovado then
 			task.spawn(function()
+				animar(rig, Config.ANIM_COMEMORAR, 1.3) -- comemora antes de entrar
+				task.wait(1.3)
 				andar(rig, Config.PORTA)
 				rig:Destroy()
 			end)
 		else
+			task.wait(Config.FREEZE) -- freeze frame: segura um instante antes do impulso
 			arremessar(rig)
 		end
 		task.wait(Config.TEMPO_VEREDITO)

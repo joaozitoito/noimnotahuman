@@ -17,6 +17,11 @@ return {
 	-- reprovado voando
 	FORCA_VOO = Vector3.new(15, 95, -70), -- pra cima, pouco pro lado (a tela 9:16 é estreita) e pra trás (quintal)
 	SUMIR_DEPOIS = 3,
+	FREEZE = 0.3,
+
+	-- animações padrão R15 do Roblox
+	ANIM_OLHAR = "rbxassetid://507766666", -- idle olhando em volta
+	ANIM_COMEMORAR = "rbxassetid://507770677", -- cheer
 
 	-- veredito (seção 5): faixa de preço -> classificação e chance base de ser humano
 	FAIXAS_PRECO = {
