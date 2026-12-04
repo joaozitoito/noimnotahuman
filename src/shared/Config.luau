@@ -15,7 +15,7 @@ return {
 	TEMPO_VEREDITO = 2,
 
 	-- reprovado voando
-	FORCA_VOO = Vector3.new(60, 110, -90), -- pra cima, pro lado e pra trás (quintal)
+	FORCA_VOO = Vector3.new(15, 95, -70), -- pra cima, pouco pro lado (a tela 9:16 é estreita) e pra trás (quintal)
 	SUMIR_DEPOIS = 3,
 
 	CHANCE_BASE = 0.5, -- placeholder até o Evaluator (preço + anomalias)

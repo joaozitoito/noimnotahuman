@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local RagdollPhysics = require(ReplicatedStorage.Shared.RagdollPhysics)
 
 local pasta = Instance.new("Folder")
 pasta.Name = "Visitantes"
@@ -82,12 +83,9 @@ local function novoVisitante(): Model
 	return rig
 end
 
--- shortcut: "ragdoll" é só um arremesso com PlatformStand; trocar pelo módulo Ragdoll do ragdoll-downhill-simulator quando o João mandar
+-- ragdoll reaproveitado do ragdoll-downhill-simulator (RagdollPhysics) + impulso pro quintal
 local function arremessar(rig: Model)
-	local hum = rig:FindFirstChildOfClass("Humanoid")
-	if hum then
-		hum.PlatformStand = true
-	end
+	RagdollPhysics.Setup(rig).SetActive(true)
 	local f = Config.FORCA_VOO
 	rig.PrimaryPart.AssemblyLinearVelocity = Vector3.new(f.X * (rng:NextNumber() < 0.5 and -1 or 1), f.Y, f.Z)
 	rig.PrimaryPart.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-10, 10), rng:NextNumber(-10, 10), rng:NextNumber(-10, 10))
