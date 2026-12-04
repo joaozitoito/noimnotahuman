@@ -1,5 +1,5 @@
 -- Overlay de câmera de segurança: vinheta oval escura, scanlines e "CAM 01" com hora piscando.
--- Tudo em escala relativa (funciona em 9:16 e 16:9).
+-- Tudo dentro de uma área 9:16 centralizada.
 local Players = game:GetService("Players")
 
 local gui = Instance.new("ScreenGui")
@@ -7,6 +7,17 @@ gui.Name = "Vhs"
 gui.IgnoreGuiInset = true
 gui.ResetOnSpawn = false
 gui.DisplayOrder = -1 -- fica atrás do HUD do jogo
+
+-- área 9:16 no centro da tela (as tarjas pretas do Tela916 cobrem o resto no PC)
+local area = Instance.new("Frame")
+area.BackgroundTransparency = 1
+area.AnchorPoint = Vector2.new(0.5, 0.5)
+area.Position = UDim2.fromScale(0.5, 0.5)
+area.Size = UDim2.fromScale(1, 1)
+local ar = Instance.new("UIAspectRatioConstraint")
+ar.AspectRatio = 9 / 16
+ar.Parent = area
+area.Parent = gui
 
 -- vinheta: 4 bordas com degradê do preto pro transparente
 local function borda(pos: UDim2, size: UDim2, rot: number)
@@ -18,12 +29,12 @@ local function borda(pos: UDim2, size: UDim2, rot: number)
 	local g = Instance.new("UIGradient")
 	g.Rotation = rot
 	g.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.45, 0.35),
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.45, 0.7),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	g.Parent = f
-	f.Parent = gui
+	f.Parent = area
 end
 borda(UDim2.fromScale(0, 0), UDim2.fromScale(0.25, 1), 0) -- esquerda
 borda(UDim2.fromScale(0.75, 0), UDim2.fromScale(0.25, 1), 180) -- direita
@@ -40,7 +51,7 @@ local N = 160
 for _ = 1, N do
 	local l = Instance.new("Frame")
 	l.BackgroundColor3 = Color3.new(0, 0, 0)
-	l.BackgroundTransparency = 0.82
+	l.BackgroundTransparency = 0.9
 	l.BorderSizePixel = 0
 	l.Size = UDim2.new(1, 0, 0.5 / N, 0)
 	local gap = Instance.new("Frame")
@@ -49,7 +60,7 @@ for _ = 1, N do
 	l.Parent = linhas
 	gap.Parent = linhas
 end
-linhas.Parent = gui
+linhas.Parent = area
 
 -- texto da câmera (canto superior esquerdo, abaixo da barra do TikTok: zona 8–20%)
 local function texto(pos: UDim2, s: string): TextLabel
@@ -63,7 +74,7 @@ local function texto(pos: UDim2, s: string): TextLabel
 	t.TextColor3 = Color3.fromRGB(200, 255, 210)
 	t.TextStrokeTransparency = 0.4
 	t.Text = s
-	t.Parent = gui
+	t.Parent = area
 	return t
 end
 local cam = texto(UDim2.fromScale(0.05, 0.09), "● REC  CAM 01 — JANELA")

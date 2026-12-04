@@ -49,6 +49,8 @@ terrain:FillBlock(CFrame.new(0, -4, -200), Vector3.new(700, 8, 600), Enum.Materi
 terrain:FillBlock(CFrame.new(0, -4, -66), Vector3.new(10, 8, 120), Enum.Material.Mud)
 terrain:FillBlock(CFrame.new(0, -4, 10), Vector3.new(48, 8, 40), Enum.Material.Ground)
 terrain:FillBlock(CFrame.new(0, 8, 10), Vector3.new(48, 16, 40), Enum.Material.Air)
+terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(45, 60, 35))
+terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(120, 105, 85)) -- trilha mais clara que a grama
 task.wait()
 
 -- casa: quarto escuro com janela de frente para a trilha, parapeito de madeira
@@ -78,7 +80,7 @@ task.wait()
 
 -- mato alto: tufos de lâminas finas dos dois lados da trilha
 local mato = folder("Mato")
-local grassColor = Color3.fromRGB(45, 60, 35)
+local grassColor = Color3.fromRGB(80, 105, 60)
 for i = 1, 260 do
 	local side = rng:NextNumber() < 0.5 and -1 or 1
 	local x = side * rng:NextNumber(1.9, 14)
@@ -92,7 +94,7 @@ for i = 1, 260 do
 			CFrame = CFrame.new(base + Vector3.new(rng:NextNumber(-0.7, 0.7), h / 2, rng:NextNumber(-0.7, 0.7)))
 				* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3)),
 			Color = grassColor,
-			Material = Enum.Material.Grass,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CastShadow = false,
 		}, mato)
@@ -103,7 +105,7 @@ task.wait()
 
 -- árvores: mais à esquerda, longe da trilha
 local arvores = folder("Arvores")
-local leaf = Color3.fromRGB(20, 28, 18)
+local leaf = Color3.fromRGB(35, 50, 30)
 local trunkC = Color3.fromRGB(35, 30, 25)
 local placed = 0
 while placed < 45 do
@@ -122,7 +124,7 @@ while placed < 45 do
 			local r = rng:NextNumber(1.2, 2.2) * s * S
 			part({ Name = "Copa", Shape = Enum.PartType.Ball, Size = Vector3.new(r * 2, r * 2, r * 2),
 				Position = base + Vector3.new(rng:NextNumber(-1.3, 1.3) * S, h * S + rng:NextNumber(-1.5, 1.2) * S, rng:NextNumber(-1.3, 1.3) * S),
-				Color = leaf, Material = Enum.Material.Grass, CastShadow = false }, m)
+				Color = leaf, Material = Enum.Material.SmoothPlastic, CastShadow = false }, m)
 		end
 		m.Parent = arvores
 	end
@@ -136,7 +138,7 @@ local lit = Color3.fromRGB(255, 240, 200)
 local function predio(x: number, y: number, w: number, d: number, h: number)
 	local m = Instance.new("Model")
 	m.Name = "Predio"
-	part({ Name = "Corpo", Size = Vector3.new(w * S, h * S, d * S), Position = v(x, y, h / 2), Color = Color3.fromRGB(45, 45, 45), Material = Enum.Material.Concrete }, m)
+	part({ Name = "Corpo", Size = Vector3.new(w * S, h * S, d * S), Position = v(x, y, h / 2), Color = Color3.fromRGB(45, 45, 45), Material = Enum.Material.SmoothPlastic }, m)
 	local face = -(y - d / 2) * S + 0.2 -- face virada para a casa
 	for fz = 0, math.floor(h / 3) - 1 do
 		for fx = 0, math.floor(w / 2.5) - 1 do

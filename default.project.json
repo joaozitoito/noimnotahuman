@@ -2,25 +2,21 @@
   "name": "noimnotahuman",
   "tree": {
     "$className": "DataModel",
-
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
       }
     },
-
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
       }
     },
-
     "Players": {
       "$properties": {
         "CharacterAutoLoads": false
       }
     },
-
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "Client": {
@@ -28,7 +24,6 @@
         }
       }
     },
-
     "Workspace": {
       "$properties": {
         "FilteringEnabled": true,
@@ -37,10 +32,18 @@
     },
     "Lighting": {
       "$properties": {
-        "Ambient": [0.15, 0.18, 0.15],
-        "OutdoorAmbient": [0.5, 0.55, 0.5],
-        "Brightness": 1,
-        "ExposureCompensation": 1.2,
+        "Ambient": [
+          0.3,
+          0.33,
+          0.3
+        ],
+        "OutdoorAmbient": [
+          0.7,
+          0.75,
+          0.7
+        ],
+        "Brightness": 2,
+        "ExposureCompensation": 1.8,
         "ClockTime": 0,
         "GlobalShadows": true,
         "Outlines": false,
@@ -50,20 +53,32 @@
         "$className": "ColorCorrectionEffect",
         "$properties": {
           "Saturation": -1,
-          "Contrast": 0.25,
-          "Brightness": 0.05,
-          "TintColor": [0.55, 1, 0.65]
+          "Contrast": 0.2,
+          "Brightness": 0.12,
+          "TintColor": [
+            0.55,
+            1,
+            0.65
+          ]
         }
       },
       "Nevoa": {
         "$className": "Atmosphere",
         "$properties": {
-          "Density": 0.25,
+          "Density": 0.15,
           "Offset": 0,
-          "Color": [0.4, 0.5, 0.4],
-          "Decay": [0.1, 0.15, 0.1],
+          "Color": [
+            0.4,
+            0.5,
+            0.4
+          ],
+          "Decay": [
+            0.1,
+            0.15,
+            0.1
+          ],
           "Glare": 0,
-          "Haze": 1.5
+          "Haze": 0.5
         }
       },
       "Brilho": {
@@ -78,6 +93,11 @@
     "SoundService": {
       "$properties": {
         "RespectFilteringEnabled": true
+      }
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "Portrait"
       }
     }
   }
