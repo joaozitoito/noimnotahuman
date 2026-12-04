@@ -8,11 +8,6 @@ local Evaluator = {}
 local precoCache: { [number]: number } = {}
 local rng = Random.new()
 
-local ACESSORIOS = {
-	"HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "BackAccessory",
-	"WaistAccessory", "ShouldersAccessory", "FrontAccessory",
-}
-
 local function preco(id: number): number
 	if id == 0 then return 0 end
 	local c = precoCache[id]
@@ -26,10 +21,9 @@ end
 
 local function idsDe(desc: HumanoidDescription): { number }
 	local ids = { desc.Shirt, desc.Pants, desc.GraphicTShirt, desc.Face }
-	for _, prop in ACESSORIOS do
-		for s in string.gmatch((desc :: any)[prop], "%d+") do
-			table.insert(ids, tonumber(s) :: number)
-		end
+	-- GetAccessories(true) traz os acessórios normais e as roupas 3D (jaqueta, sapato...)
+	for _, a in desc:GetAccessories(true) do
+		table.insert(ids, a.AssetId)
 	end
 	return ids
 end

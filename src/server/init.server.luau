@@ -75,12 +75,31 @@ local function virarPara(rig: Model, alvo: Vector3)
 	end
 end
 
+-- andarilhos: friendlist de Config.AMIGOS_DE (se der erro, fica a lista fixa)
+local andarilhos = table.clone(Config.ANDARILHOS)
+if Config.AMIGOS_DE then
+	local ok, err = pcall(function()
+		local dono = Players:GetUserIdFromNameAsync(Config.AMIGOS_DE)
+		local paginas = Players:GetFriendsAsync(dono)
+		local ids = {}
+		while #ids < Config.MAX_AMIGOS do
+			for _, amigo in paginas:GetCurrentPage() do
+				table.insert(ids, amigo.Id)
+			end
+			if paginas.IsFinished then break end
+			paginas:AdvanceToNextPageAsync()
+		end
+		if #ids > 0 then andarilhos = ids end
+	end)
+	print(ok and ("andarilhos: " .. #andarilhos .. " amigos de " .. Config.AMIGOS_DE) or ("friendlist falhou: " .. tostring(err)))
+end
+
 -- laudo de cada visitante, calculado enquanto ele espera na fila (GetProductInfo demora)
 local laudos: { [Model]: any } = {}
 
 -- cria um visitante lá no fundo da trilha
 local function novoVisitante(): Model
-	local id = Config.ANDARILHOS[rng:NextInteger(1, #Config.ANDARILHOS)]
+	local id = andarilhos[rng:NextInteger(1, #andarilhos)]
 	local rig, desc = carregarAvatar(id)
 	task.spawn(function()
 		local ok, nome = pcall(Players.GetNameFromUserIdAsync, Players, id)

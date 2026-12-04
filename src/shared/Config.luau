@@ -32,4 +32,6 @@ return {
 
 	-- fila vazia: andarilhos (UserIds conhecidos); falhou carregar = avatar padrão
 	ANDARILHOS = { 1, 156, 261, 3, 16 },
+	AMIGOS_DE = "rafaelcpret", -- andarilhos vêm da friendlist dessa conta; nil = só a lista acima
+	MAX_AMIGOS = 200,
 }
