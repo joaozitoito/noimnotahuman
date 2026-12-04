@@ -1,0 +1,77 @@
+{
+  "name": "noimnotahuman",
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+
+    "Workspace": {
+      "$properties": {
+        "FilteringEnabled": true
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.15, 0.18, 0.15],
+        "OutdoorAmbient": [0.5, 0.55, 0.5],
+        "Brightness": 1,
+        "ExposureCompensation": 1.2,
+        "ClockTime": 0,
+        "GlobalShadows": true,
+        "Outlines": false,
+        "Technology": "Future"
+      },
+      "VisaoNoturna": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Saturation": -1,
+          "Contrast": 0.25,
+          "Brightness": 0.05,
+          "TintColor": [0.55, 1, 0.65]
+        }
+      },
+      "Nevoa": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.25,
+          "Offset": 0,
+          "Color": [0.4, 0.5, 0.4],
+          "Decay": [0.1, 0.15, 0.1],
+          "Glare": 0,
+          "Haze": 1.5
+        }
+      },
+      "Brilho": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 1,
+          "Size": 24,
+          "Threshold": 0.9
+        }
+      }
+    },
+    "SoundService": {
+      "$properties": {
+        "RespectFilteringEnabled": true
+      }
+    }
+  }
+}
