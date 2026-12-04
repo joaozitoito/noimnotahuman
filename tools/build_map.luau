@@ -81,8 +81,8 @@ local lampada = part({ Name = "Lampada", Size = Vector3.new(1, 0.6, 1), CanColli
 local spot = Instance.new("SpotLight")
 spot.Face = Enum.NormalId.Front
 spot.Angle = 55
-spot.Range = 30
-spot.Brightness = 4
+spot.Range = 34
+spot.Brightness = 2.2
 spot.Shadows = true
 spot.Color = Color3.fromRGB(230, 240, 255)
 spot.Parent = lampada

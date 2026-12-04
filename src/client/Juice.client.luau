@@ -3,7 +3,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local Lighting = game:GetService("Lighting")
 local Debris = game:GetService("Debris")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Fx = ReplicatedStorage:WaitForChild("Fx")
@@ -86,12 +85,6 @@ local function confete()
 	end
 end
 
--- câmera "liga a cor" durante a análise (a visão noturna é preto e branco esverdeado)
-local visao = Lighting:WaitForChild("VisaoNoturna") :: ColorCorrectionEffect
-local NOTURNA = { Saturation = visao.Saturation, TintColor = visao.TintColor }
-local function corLigada(ligada: boolean)
-	tween(visao, ligada and 0.4 or 1.2, ligada and { Saturation = -0.15, TintColor = Color3.new(0.9, 1, 0.92) } or NOTURNA)
-end
 
 -- holograma do scan: plataforma azul brilhando + silhueta azul que "materializa" o avatar
 local AZUL = Color3.fromRGB(70, 170, 255)
@@ -139,8 +132,8 @@ local function scan(rig: Model)
 	pad.Transparency = 1
 	local luzPad = Instance.new("PointLight")
 	luzPad.Color = AZUL
-	luzPad.Range = 14
-	luzPad.Brightness = 3
+	luzPad.Range = 10
+	luzPad.Brightness = 1.2
 	luzPad.Parent = pad
 	pad.Parent = workspace
 	table.insert(efeitos, pad)
@@ -265,7 +258,6 @@ end
 
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 	if tipo == "scan" then
-		corLigada(true)
 		task.spawn(scan, dados.rig)
 	elseif tipo == "laudo" then
 		-- inspeção: luz falha e a câmera aproxima devagar (zoom digital)
@@ -296,7 +288,6 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		end
 		task.wait(Config.TEMPO_VEREDITO)
 		limparEfeitos()
-		corLigada(false)
 		zoom(0, 0.6)
 	end
 end)

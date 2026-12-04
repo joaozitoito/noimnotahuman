@@ -33,28 +33,31 @@
     "Lighting": {
       "$properties": {
         "Ambient": [
-          0.3,
-          0.33,
-          0.3
+          0.38,
+          0.42,
+          0.38
         ],
         "OutdoorAmbient": [
-          0.7,
-          0.75,
-          0.7
+          0.85,
+          0.9,
+          0.85
         ],
         "Brightness": 2,
-        "ExposureCompensation": 1.8,
+        "ExposureCompensation": 1.2,
         "ClockTime": 0,
         "GlobalShadows": true,
         "Outlines": false,
-        "Technology": "Future"
+        "Technology": "Future",
+        "ShadowSoftness": 0.05,
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.6
       },
       "VisaoNoturna": {
         "$className": "ColorCorrectionEffect",
         "$properties": {
           "Saturation": -1,
-          "Contrast": 0.2,
-          "Brightness": 0.12,
+          "Contrast": 0.35,
+          "Brightness": 0.05,
           "TintColor": [
             0.55,
             1,
@@ -65,7 +68,7 @@
       "Nevoa": {
         "$className": "Atmosphere",
         "$properties": {
-          "Density": 0.15,
+          "Density": 0.06,
           "Offset": 0,
           "Color": [
             0.4,
@@ -78,15 +81,15 @@
             0.1
           ],
           "Glare": 0,
-          "Haze": 0.5
+          "Haze": 0
         }
       },
       "Brilho": {
         "$className": "BloomEffect",
         "$properties": {
-          "Intensity": 0.6,
-          "Size": 24,
-          "Threshold": 2.2
+          "Intensity": 0.25,
+          "Size": 6,
+          "Threshold": 2.6
         }
       }
     },
