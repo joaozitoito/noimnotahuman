@@ -35,14 +35,6 @@ local function classe(valor: number)
 	return Config.FAIXAS_PRECO[#Config.FAIXAS_PRECO]
 end
 
-local function escuro(desc: HumanoidDescription): boolean
-	local cores = { desc.HeadColor, desc.TorsoColor, desc.LeftArmColor, desc.RightArmColor, desc.LeftLegColor, desc.RightLegColor }
-	local soma = 0
-	for _, c in cores do
-		soma += 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
-	end
-	return soma / #cores < Config.LIMITE_ESCURO
-end
 
 -- desc nil = avatar padrão
 function Evaluator.avaliar(desc: HumanoidDescription?)
@@ -65,10 +57,6 @@ function Evaluator.avaliar(desc: HumanoidDescription?)
 		if desc.RightLeg == Config.ID_KORBLOX then
 			table.insert(anomalias, "PERNA SUSPEITA")
 			chance -= 0.15
-		end
-		if escuro(desc) then
-			table.insert(anomalias, "ESCURO DEMAIS")
-			chance -= 0.10
 		end
 		if desc.Head == Config.ID_HEADLESS then chance = 0.10 end -- override: 90% reprovação
 	end

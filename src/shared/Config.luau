@@ -32,7 +32,6 @@ return {
 	},
 	ID_HEADLESS = 134082579, -- Headless Horseman (cabeça)
 	ID_KORBLOX = 139607718, -- Korblox Deathspeaker (perna direita)
-	LIMITE_ESCURO = 0.15, -- brilho médio das cores do corpo abaixo disso = ESCURO DEMAIS
 	CHANCE_QUASE = 0.25, -- roleta para colada na borda da zona ("POR UM FIO!")
 
 	-- fila vazia: andarilhos (UserIds conhecidos); falhou carregar = avatar padrão
