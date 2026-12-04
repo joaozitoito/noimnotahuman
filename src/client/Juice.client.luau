@@ -3,6 +3,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local Debris = game:GetService("Debris")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Fx = ReplicatedStorage:WaitForChild("Fx")
 local camera = workspace.CurrentCamera
 local rng = Random.new()
@@ -62,7 +65,7 @@ local function piscarLuz()
 end
 
 local function confete()
-	local cores = { Color3.fromRGB(60, 255, 120), Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 255, 180) }
+	local cores = { Color3.fromRGB(255, 210, 60), Color3.fromRGB(255, 255, 255), Color3.fromRGB(60, 255, 120) }
 	for _ = 1, 40 do
 		local c = Instance.new("Frame")
 		c.BorderSizePixel = 0
@@ -83,8 +86,154 @@ local function confete()
 	end
 end
 
+-- câmera "liga a cor" durante a análise (a visão noturna é preto e branco esverdeado)
+local visao = Lighting:WaitForChild("VisaoNoturna") :: ColorCorrectionEffect
+local NOTURNA = { Saturation = visao.Saturation, TintColor = visao.TintColor }
+local function corLigada(ligada: boolean)
+	tween(visao, ligada and 0.4 or 1.2, ligada and { Saturation = -0.15, TintColor = Color3.new(0.9, 1, 0.92) } or NOTURNA)
+end
+
+-- holograma do scan: plataforma azul brilhando + silhueta azul que "materializa" o avatar
+local AZUL = Color3.fromRGB(70, 170, 255)
+local OURO = Color3.fromRGB(255, 200, 50)
+local efeitos: { Instance } = {}
+local function limparEfeitos()
+	for _, e in efeitos do
+		if e:IsA("BasePart") then
+			tween(e, 0.4, { Transparency = 1 })
+			Debris:AddItem(e, 0.5)
+		else
+			e:Destroy()
+		end
+	end
+	table.clear(efeitos)
+end
+
+local function silhueta(rig: Model, cor: Color3, preenchida: number): Highlight
+	local h = Instance.new("Highlight")
+	h.FillColor = cor
+	h.OutlineColor = cor
+	h.FillTransparency = preenchida
+	h.OutlineTransparency = 0
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.Adornee = rig
+	h.Parent = rig
+	table.insert(efeitos, h)
+	return h
+end
+
+local function scan(rig: Model)
+	limparEfeitos()
+	if not rig or not rig.Parent then return end
+	local cf, tam = rig:GetBoundingBox()
+	local pe = cf.Position - Vector3.new(0, tam.Y / 2, 0)
+
+	local pad = Instance.new("Part")
+	pad.Anchored = true
+	pad.CanCollide = false
+	pad.CastShadow = false
+	pad.Material = Enum.Material.Neon
+	pad.Color = AZUL
+	pad.Size = Vector3.new(6, 0.15, 6)
+	pad.CFrame = CFrame.new(pe + Vector3.new(0, 0.05, 0))
+	pad.Transparency = 1
+	local luzPad = Instance.new("PointLight")
+	luzPad.Color = AZUL
+	luzPad.Range = 14
+	luzPad.Brightness = 3
+	luzPad.Parent = pad
+	pad.Parent = workspace
+	table.insert(efeitos, pad)
+	tween(pad, 0.3, { Transparency = 0.35 })
+
+	-- anel de scan subindo do pé à cabeça
+	local anel = Instance.new("Part")
+	anel.Anchored = true
+	anel.CanCollide = false
+	anel.CastShadow = false
+	anel.Material = Enum.Material.Neon
+	anel.Color = AZUL
+	anel.Transparency = 0.3
+	anel.Size = Vector3.new(4.5, 0.12, 4.5)
+	anel.CFrame = CFrame.new(pe)
+	anel.Parent = workspace
+	table.insert(efeitos, anel)
+	for _ = 1, 2 do
+		anel.CFrame = CFrame.new(pe)
+		tween(anel, Config.TEMPO_SCAN / 2 - 0.05, { CFrame = CFrame.new(pe + Vector3.new(0, tam.Y, 0)) }, Enum.EasingStyle.Sine).Completed:Wait()
+	end
+	anel.Transparency = 1
+
+	-- silhueta azul cheia que vai sumindo e revela o avatar
+	local h = silhueta(rig, AZUL, 0)
+	tween(h, 0.6, { FillTransparency = 1, OutlineTransparency = 0.4 })
+end
+
+-- chuva de dinheiro: notas e moedas caindo pela tela toda + estouro do meio
+local DINHEIRO = { "💵", "💵", "💰", "🪙", "💸" }
+local function nota(x: number, y: number, alvoY: number, dur: number, tam: number)
+	local n = Instance.new("TextLabel")
+	n.BackgroundTransparency = 1
+	n.Text = DINHEIRO[rng:NextInteger(1, #DINHEIRO)]
+	n.TextScaled = true
+	n.AnchorPoint = Vector2.new(0.5, 0.5)
+	n.Size = UDim2.fromScale(tam, tam)
+	n.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	n.Position = UDim2.fromScale(x, y)
+	n.Rotation = rng:NextNumber(-40, 40)
+	n.Parent = gui
+	tween(n, dur, {
+		Position = UDim2.fromScale(x + rng:NextNumber(-0.12, 0.12), alvoY),
+		Rotation = n.Rotation + rng:NextNumber(-200, 200),
+	}, Enum.EasingStyle.Linear)
+	task.delay(dur, n.Destroy, n)
+end
+
+local function chuvaDeDinheiro(preco: number)
+	local qtd = math.clamp(20 + math.floor(preco / 25), 20, 70)
+	-- estouro do centro (onde o visitante está)
+	for _ = 1, math.floor(qtd / 3) do
+		nota(0.5 + rng:NextNumber(-0.05, 0.05), 0.38, rng:NextNumber(-0.1, 1.1), rng:NextNumber(0.6, 1.1), rng:NextNumber(0.05, 0.09))
+	end
+	-- chuva
+	for _ = 1, qtd do
+		task.delay(rng:NextNumber(0, Config.TEMPO_VEREDITO), nota, rng:NextNumber(0.05, 0.95), -0.05, 1.1, rng:NextNumber(1.2, 2), rng:NextNumber(0.04, 0.08))
+	end
+end
+
+-- avatar dourado com brilhos
+local function dourado(rig: Model)
+	if not rig or not rig.Parent then return end
+	local h = silhueta(rig, OURO, 0.05)
+	h.OutlineColor = Color3.fromRGB(255, 245, 180)
+	task.delay(0.5, function() tween(h, 0.8, { FillTransparency = 0.45 }) end)
+	local raiz = rig:FindFirstChild("HumanoidRootPart")
+	if raiz then
+		local p = Instance.new("ParticleEmitter")
+		p.Color = ColorSequence.new(OURO)
+		p.LightEmission = 1
+		p.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+		p.Lifetime = NumberRange.new(0.6, 1.2)
+		p.Rate = 40
+		p.Speed = NumberRange.new(4, 9)
+		p.SpreadAngle = Vector2.new(180, 180)
+		p.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		p.Parent = raiz
+		table.insert(efeitos, p)
+		local brilho = Instance.new("PointLight")
+		brilho.Color = OURO
+		brilho.Range = 16
+		brilho.Brightness = 4
+		brilho.Parent = raiz
+		table.insert(efeitos, brilho)
+	end
+end
+
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
-	if tipo == "laudo" then
+	if tipo == "scan" then
+		corLigada(true)
+		task.spawn(scan, dados.rig)
+	elseif tipo == "laudo" then
 		-- inspeção: luz falha e a câmera aproxima devagar (zoom digital)
 		task.spawn(piscarLuz)
 		zoom(14, 2, Enum.EasingStyle.Sine)
@@ -92,16 +241,23 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		zoom(20, 1.4, Enum.EasingStyle.Sine)
 	elseif tipo == "veredito" then
 		if dados.aprovado then
-			piscar(Color3.fromRGB(80, 255, 140), 0.35, 0.6)
+			piscar(Color3.fromRGB(255, 220, 90), 0.45, 0.6)
+			dourado(dados.rig)
+			chuvaDeDinheiro(dados.preco or 0)
 			confete()
-			zoom(0, 0.8)
+			zoom(8, 0.8)
 		else
 			-- freeze (o servidor segura o arremesso 0,3 s) + flash vermelho + tremida + zoom-punch
+			if dados.rig then silhueta(dados.rig, Color3.fromRGB(255, 40, 40), 0.3) end
 			piscar(Color3.fromRGB(255, 30, 30), 0.6, 0.5)
 			tremer(0.35, 0.45)
 			zoom(30, 0.08)
 			task.wait(0.3)
 			zoom(0, 0.5, Enum.EasingStyle.Back)
 		end
+		task.wait(Config.TEMPO_VEREDITO)
+		limparEfeitos()
+		corLigada(false)
+		zoom(0, 0.6)
 	end
 end)

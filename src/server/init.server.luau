@@ -172,7 +172,10 @@ while true do
 		andar(rig, Config.MARCA)
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
 
-		local espera = os.clock() + 2
+		-- holograma azul na plataforma enquanto o laudo termina de chegar
+		Fx:FireAllClients("scan", { rig = rig })
+		local espera = os.clock() + math.max(Config.TEMPO_SCAN, 2)
+		task.wait(Config.TEMPO_SCAN)
 		while not laudos[rig] and os.clock() < espera do task.wait(0.1) end
 		local laudo = laudos[rig] or Evaluator.avaliar(nil)
 		laudos[rig] = nil
@@ -194,13 +197,13 @@ while true do
 		Fx:FireAllClients("roleta", { chance = c, alvo = math.clamp(alvo, 0.01, 0.99), quase = quase })
 		task.wait(Config.TEMPO_ROLETA)
 
-		Fx:FireAllClients("veredito", { aprovado = aprovado })
+		Fx:FireAllClients("veredito", { aprovado = aprovado, rig = rig, preco = laudo.preco })
 		print(aprovado and "HUMANO" or "VISITANTE", laudo.roblox, laudo.preco, laudo.classe, math.floor(c * 100) .. "%")
 
 		if aprovado then
 			task.spawn(function()
-				animar(rig, Config.ANIM_COMEMORAR, 1.3) -- comemora antes de entrar
-				task.wait(1.3)
+				animar(rig, Config.ANIM_DANCA, Config.TEMPO_VEREDITO) -- dança dourado na chuva de dinheiro
+				task.wait(Config.TEMPO_VEREDITO)
 				andar(rig, Config.PORTA)
 				rig:Destroy()
 			end)

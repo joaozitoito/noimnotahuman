@@ -40,12 +40,19 @@ end
 function Evaluator.avaliar(desc: HumanoidDescription?)
 	local total = 0
 	local anomalias = {}
+	local itens = {} -- {id, preco} pra grade de miniaturas do HUD
 	local chance
 
 	if desc then
 		for _, id in idsDe(desc) do
-			total += preco(id)
+			if id ~= 0 then
+				local p = preco(id)
+				total += p
+				table.insert(itens, { id = id, preco = p })
+			end
 		end
+		table.sort(itens, function(a, b) return a.preco > b.preco end)
+		while #itens > Config.MAX_ITENS do table.remove(itens) end
 	end
 	local faixa = classe(total)
 	chance = faixa.chance
@@ -64,6 +71,7 @@ function Evaluator.avaliar(desc: HumanoidDescription?)
 
 	return {
 		preco = total,
+		itens = itens,
 		classe = faixa.nome,
 		anomalias = anomalias,
 		chance = chance,

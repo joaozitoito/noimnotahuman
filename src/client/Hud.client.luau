@@ -1,5 +1,5 @@
--- HUD do julgamento: laudo (linha a linha), roleta do veredito e carimbo.
--- Fica na zona 55–75% da altura da área 9:16 e longe da lateral direita (botões do TikTok).
+-- HUD do julgamento: ficha do sujeito (foto, valor contando, nota), grade de itens com preço,
+-- laudo, roleta do veredito e carimbo. Tudo dentro da área 9:16 e longe da lateral direita (botões do TikTok).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +10,8 @@ local Fx = ReplicatedStorage:WaitForChild("Fx")
 local VERDE = Color3.fromRGB(60, 255, 120)
 local VERMELHO = Color3.fromRGB(255, 50, 50)
 local BRANCO = Color3.fromRGB(230, 255, 235)
+local OURO = Color3.fromRGB(255, 205, 60)
+local FUNDO = Color3.fromRGB(10, 14, 20)
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Hud"
@@ -26,6 +28,12 @@ ar.AspectRatio = 9 / 16
 ar.Parent = area
 area.Parent = gui
 
+local function tween(obj: Instance, t: number, props: { [string]: any }, estilo: Enum.EasingStyle?)
+	local tw = TweenService:Create(obj, TweenInfo.new(t, estilo or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+	tw:Play()
+	return tw
+end
+
 local function label(parent: Instance, pos: UDim2, size: UDim2, cor: Color3, fonte: Enum.Font): TextLabel
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
@@ -41,23 +49,105 @@ local function label(parent: Instance, pos: UDim2, size: UDim2, cor: Color3, fon
 	return t
 end
 
--- laudo: ficha policial/VHS
-local laudo = Instance.new("Frame")
-laudo.Position = UDim2.fromScale(0.05, 0.555)
-laudo.Size = UDim2.fromScale(0.83, 0.125)
-laudo.BackgroundColor3 = Color3.new(0, 0, 0)
-laudo.BackgroundTransparency = 0.35
-laudo.BorderSizePixel = 0
-laudo.Visible = false
-local borda = Instance.new("UIStroke")
-borda.Color = BRANCO
-borda.Thickness = 2
-borda.Parent = laudo
-laudo.Parent = area
+local function painel(parent: Instance, pos: UDim2, size: UDim2): Frame
+	local f = Instance.new("Frame")
+	f.Position = pos
+	f.Size = size
+	f.BackgroundColor3 = FUNDO
+	f.BackgroundTransparency = 0.25
+	f.BorderSizePixel = 0
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.12, 0)
+	c.Parent = f
+	f.Parent = parent
+	return f
+end
 
+local function escalaDe(obj: Instance): UIScale
+	local s = Instance.new("UIScale")
+	s.Parent = obj
+	return s
+end
+
+-- moedinha "R$" dourada
+local function moeda(parent: Instance, pos: UDim2, size: UDim2)
+	local m = Instance.new("TextLabel")
+	m.Position = pos
+	m.Size = size
+	m.BackgroundColor3 = OURO
+	m.BorderSizePixel = 0
+	m.Font = Enum.Font.GothamBlack
+	m.Text = "R$"
+	m.TextScaled = true
+	m.TextColor3 = Color3.fromRGB(120, 80, 0)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(1, 0)
+	c.Parent = m
+	local q = Instance.new("UIAspectRatioConstraint")
+	q.Parent = m
+	m.Parent = parent
+	return m
+end
+
+-- ficha do sujeito (canto superior esquerdo, abaixo do REC/relógio)
+local ficha = painel(area, UDim2.fromScale(0.04, 0.175), UDim2.fromScale(0.6, 0.135))
+ficha.Visible = false
+local fichaEscala = escalaDe(ficha)
+
+local emoji = label(ficha, UDim2.fromScale(0.03, 0.04), UDim2.fromScale(0.2, 0.5), BRANCO, Enum.Font.GothamBlack)
+emoji.TextXAlignment = Enum.TextXAlignment.Center
+emoji.TextStrokeTransparency = 1
+local emojiEscala = escalaDe(emoji)
+local nota = label(ficha, UDim2.fromScale(0.03, 0.5), UDim2.fromScale(0.2, 0.2), BRANCO, Enum.Font.GothamBlack)
+nota.TextXAlignment = Enum.TextXAlignment.Center
+
+moeda(ficha, UDim2.fromScale(0.26, 0.1), UDim2.fromScale(0.12, 0.36))
+local valor = label(ficha, UDim2.fromScale(0.41, 0.06), UDim2.fromScale(0.57, 0.44), OURO, Enum.Font.GothamBlack)
+local valorEscala = escalaDe(valor)
+
+local foto = Instance.new("ImageLabel")
+foto.Position = UDim2.fromScale(0.26, 0.56)
+foto.Size = UDim2.fromScale(0.3, 0.38)
+foto.BackgroundColor3 = Color3.fromRGB(40, 50, 60)
+foto.BorderSizePixel = 0
+local fc = Instance.new("UICorner")
+fc.CornerRadius = UDim.new(0.25, 0)
+fc.Parent = foto
+local fq = Instance.new("UIAspectRatioConstraint")
+fq.Parent = foto
+foto.Parent = ficha
+local nome = label(ficha, UDim2.fromScale(0.39, 0.56), UDim2.fromScale(0.58, 0.2), BRANCO, Enum.Font.GothamBold)
+local classe = label(ficha, UDim2.fromScale(0.39, 0.77), UDim2.fromScale(0.58, 0.16), OURO, Enum.Font.GothamBold)
+
+-- grade de itens (coluna à direita do visitante, antes da faixa dos botões do TikTok)
+local grade = Instance.new("Frame")
+grade.BackgroundTransparency = 1
+grade.Position = UDim2.fromScale(0.655, 0.2)
+grade.Size = UDim2.fromScale(0.215, 0.34)
+grade.Parent = area
+local COLUNAS, LINHAS = 2, 5
+local tiles = {}
+for i = 1, Config.MAX_ITENS do
+	local col = (i - 1) % COLUNAS
+	local lin = (i - 1) // COLUNAS
+	local t = painel(grade, UDim2.fromScale(col / COLUNAS + 0.02, lin / LINHAS + 0.01), UDim2.fromScale(1 / COLUNAS - 0.04, 1 / LINHAS - 0.02))
+	t.Visible = false
+	local img = Instance.new("ImageLabel")
+	img.BackgroundTransparency = 1
+	img.Position = UDim2.fromScale(0.15, 0.02)
+	img.Size = UDim2.fromScale(0.7, 0.7)
+	img.Parent = t
+	local p = label(t, UDim2.fromScale(0.05, 0.7), UDim2.fromScale(0.9, 0.28), OURO, Enum.Font.GothamBlack)
+	p.TextXAlignment = Enum.TextXAlignment.Center
+	tiles[i] = { frame = t, img = img, preco = p, escala = escalaDe(t) }
+end
+
+-- laudo (classificação e anomalias)
+local laudo = painel(area, UDim2.fromScale(0.05, 0.6), UDim2.fromScale(0.83, 0.07))
+laudo.Visible = false
 local linhas = {}
-for i = 1, 5 do
-	linhas[i] = label(laudo, UDim2.fromScale(0.04, 0.04 + (i - 1) * 0.19), UDim2.fromScale(0.92, 0.17), BRANCO, Enum.Font.Code)
+for i = 1, 2 do
+	linhas[i] = label(laudo, UDim2.fromScale(0.04, 0.08 + (i - 1) * 0.45), UDim2.fromScale(0.92, 0.38), BRANCO, Enum.Font.Code)
 end
 
 -- roleta: HUMANO ◄──┼──► VISITANTE
@@ -100,13 +190,12 @@ ponteiro.Parent = roleta
 local aviso = label(area, UDim2.fromScale(0.05, 0.735), UDim2.fromScale(0.83, 0.04), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
 aviso.TextXAlignment = Enum.TextXAlignment.Center
 
-local carimbo = label(area, UDim2.fromScale(0.08, 0.57), UDim2.fromScale(0.77, 0.09), VERDE, Enum.Font.GothamBlack)
+local carimbo = label(area, UDim2.fromScale(0.08, 0.59), UDim2.fromScale(0.77, 0.09), VERDE, Enum.Font.GothamBlack)
 carimbo.TextXAlignment = Enum.TextXAlignment.Center
 carimbo.TextStrokeColor3 = Color3.new(0, 0, 0)
 carimbo.ZIndex = 10
 carimbo.Visible = false
-local escala = Instance.new("UIScale")
-escala.Parent = carimbo
+local escala = escalaDe(carimbo)
 
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
@@ -115,36 +204,95 @@ local function formatar(n: number): string
 	return (s:reverse():gsub("(%d%d%d)", "%1."):reverse():gsub("^%.", ""))
 end
 
+-- carinha pela nota de humanidade (0–10)
+local CARAS = { "💀", "😬", "🤨", "😐", "🙂", "😄", "😎", "🤩" }
+local function cara(n: number): string
+	return CARAS[math.clamp(math.floor(n / 10 * (#CARAS - 1) + 0.5) + 1, 1, #CARAS)]
+end
+
+local function pop(s: UIScale, de: number, dur: number?)
+	s.Scale = de
+	tween(s, dur or 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
+local contador = Instance.new("NumberValue")
+contador.Changed:Connect(function(v) valor.Text = formatar(v) end)
+
+local function esconderTudo()
+	ficha.Visible = false
+	laudo.Visible = false
+	roleta.Visible = false
+	carimbo.Visible = false
+	aviso.Text = ""
+	for _, t in tiles do t.frame.Visible = false end
+end
+
 local giro = 0 -- cancela animações antigas quando chega um evento novo
 
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
+	if tipo == "scan" then
+		giro += 1
+		esconderTudo()
+		return
+	end
 	giro += 1
 	local meu = giro
 
 	if tipo == "laudo" then
-		carimbo.Visible = false
-		roleta.Visible = false
-		aviso.Text = ""
+		esconderTudo()
+		-- ficha entra com pulo
+		ficha.Visible = true
+		pop(fichaEscala, 0.3, 0.35)
+		emoji.Text = "❔"
+		nota.Text = "?/10"
+		contador.Value = 0
+		valor.Text = "0"
+		nome.Text = dados.roblox ~= "—" and ("@" .. dados.roblox) or dados.sujeito
+		classe.Text = ""
+		foto.Image = dados.userId and ("rbxthumb://type=AvatarHeadShot&id=" .. dados.userId .. "&w=150&h=150") or ""
+
+		-- itens pipocam um a um e o valor vai somando
+		local itens = dados.itens or {}
+		local passo = math.min(0.22, (Config.TEMPO_INSPECAO - 1) / math.max(#itens, 1))
+		local soma = 0
+		task.wait(0.25)
+		for i, item in itens do
+			if giro ~= meu then return end
+			local t = tiles[i]
+			t.img.Image = "rbxthumb://type=Asset&id=" .. item.id .. "&w=150&h=150"
+			t.preco.Text = item.preco > 0 and formatar(item.preco) or "OFF"
+			t.preco.TextColor3 = item.preco > 0 and OURO or Color3.fromRGB(150, 150, 150)
+			t.frame.Visible = true
+			pop(t.escala, 0, 0.25)
+			soma += item.preco
+			tween(contador, passo * 0.9, { Value = soma })
+			pop(valorEscala, 1.25, 0.2)
+			task.wait(passo)
+		end
+		if giro ~= meu then return end
+		contador.Value = dados.preco
+		classe.Text = dados.classe
+
+		-- nota de humanidade aparece no fim
+		local n = math.floor(dados.chance * 10 + 0.5)
+		emoji.Text = cara(n)
+		nota.Text = n .. "/10"
+		pop(emojiEscala, 2, 0.4)
+
 		laudo.Visible = true
 		local anom = #dados.anomalias > 0 and table.concat(dados.anomalias, " · ") or "NENHUMA"
-		local textos = {
-			"SUJEITO: " .. dados.sujeito .. "  (roblox: " .. dados.roblox .. ")",
-			"VALOR DO AVATAR: " .. formatar(dados.preco) .. " R$",
-			"CLASSIFICAÇÃO: " .. dados.classe,
-			"ANOMALIAS: " .. anom,
-			"CHANCE DE SER HUMANO: " .. math.floor(dados.chance * 100) .. "%",
-		}
+		local textos = { "CLASSIFICAÇÃO: " .. dados.classe, "ANOMALIAS: " .. anom }
 		for _, l in linhas do l.Text = "" end
-		-- máquina de escrever, linha a linha
 		for i, texto in textos do
-			for n = 1, #texto, 2 do
+			for c = 1, #texto, 2 do
 				if giro ~= meu then return end
-				linhas[i].Text = string.sub(texto, 1, n + 1)
+				linhas[i].Text = string.sub(texto, 1, c + 1)
 				task.wait(0.012)
 			end
 			linhas[i].Text = texto
 		end
 	elseif tipo == "roleta" then
+		laudo.Visible = false
 		roleta.Visible = true
 		zona.Size = UDim2.fromScale(dados.chance, 1)
 		-- ponteiro vai e volta, desacelerando, e para no alvo: 2 idas e voltas + alvo
@@ -166,14 +314,9 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		carimbo.TextColor3 = dados.aprovado and VERDE or VERMELHO
 		carimbo.Rotation = dados.aprovado and -4 or 8
 		carimbo.Visible = true
-		escala.Scale = 3
-		TweenService:Create(escala, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		pop(escala, 3, 0.35)
+		if dados.aprovado then pop(valorEscala, 1.6, 0.5) end
 		task.wait(Config.TEMPO_VEREDITO - 0.2)
-		if giro == meu then
-			laudo.Visible = false
-			roleta.Visible = false
-			carimbo.Visible = false
-			aviso.Text = ""
-		end
+		if giro == meu then esconderTudo() end
 	end
 end)

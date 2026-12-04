@@ -10,7 +10,9 @@ return {
 
 	-- tempos do ciclo (segundos), seção 3 do documento
 	VELOCIDADE = 11,
-	TEMPO_INSPECAO = 2.3,
+	TEMPO_SCAN = 1, -- holograma azul na plataforma antes do laudo
+	TEMPO_INSPECAO = 3, -- itens pipocando na grade + valor contando
+	MAX_ITENS = 10,
 	TEMPO_ROLETA = 1.5,
 	TEMPO_VEREDITO = 2,
 
@@ -22,6 +24,7 @@ return {
 	-- animações padrão R15 do Roblox
 	ANIM_OLHAR = "rbxassetid://507766666", -- idle olhando em volta
 	ANIM_COMEMORAR = "rbxassetid://507770677", -- cheer
+	ANIM_DANCA = "rbxassetid://507771019", -- /e dance (aprovado dança no meio da chuva de dinheiro)
 
 	-- veredito (seção 5): faixa de preço -> classificação e chance base de ser humano
 	FAIXAS_PRECO = {
