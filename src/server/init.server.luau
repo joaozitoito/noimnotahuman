@@ -36,9 +36,12 @@ end
 
 local function plaquinha(rig: Model, texto: string)
 	local b = Instance.new("BillboardGui")
-	b.Size = UDim2.fromScale(6, 1.2)
+	b.Name = "Plaquinha"
+	b.Size = UDim2.fromScale(5, 1)
 	b.StudsOffset = Vector3.new(0, 3.2, 0)
-	b.AlwaysOnTop = true
+	b.AlwaysOnTop = false -- com profundidade: o nome de quem está atrás na fila nunca cobre o da frente
+	b.LightInfluence = 0 -- não escurece com a noite...
+	b.Brightness = 0.6 -- ...nem estoura no bloom
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromScale(1, 1)
@@ -172,6 +175,10 @@ while true do
 	if rig and rig.Parent and rig.PrimaryPart then
 		andar(rig, Config.MARCA)
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
+
+		-- na janela o nome já está na ficha do HUD: some a plaquinha
+		local placa = rig:FindFirstChild("Plaquinha", true)
+		if placa then placa.Enabled = false end
 
 		-- holograma azul na plataforma enquanto o laudo termina de chegar
 		Fx:FireAllClients("scan", { rig = rig })
