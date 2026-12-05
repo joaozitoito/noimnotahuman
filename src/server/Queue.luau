@@ -1,0 +1,126 @@
+-- Fila de quem comentou na live (GDD §4): nick do Roblox no comentário -> avatar; @ do TikTok = identidade.
+-- Estado só em memória: zera a cada live.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+
+export type Entrada = { tiktokUser: string, userId: number?, nick: string?, vip: boolean }
+
+local Queue = {}
+
+local pendentes: { Entrada } = {}
+local presentes: { [string]: boolean } = {} -- na fila pendente, na trilha ou na janela
+local cooldown: { [string]: number } = {}
+local vinculo: { [string]: { userId: number, nick: string } } = {}
+local nickCache: { [string]: any } = {} -- nick minúsculo -> {userId, nick} | false
+
+-- uma palavra, 3–20 letras/números/_, no máximo um _, sem _ nas pontas
+function Queue.pareceNick(s: string): boolean
+	if #s < 3 or #s > 20 then return false end
+	if s:find("[^%w_]") then return false end
+	if s:sub(1, 1) == "_" or s:sub(-1) == "_" then return false end
+	local _, n = s:gsub("_", "")
+	return n <= 1
+end
+
+local function resolver(nick: string)
+	local chave = nick:lower()
+	local c = nickCache[chave]
+	if c ~= nil then return c end
+	local ok, id = pcall(Players.GetUserIdFromNameAsync, Players, nick)
+	if ok and id then
+		local okNome, nome = pcall(Players.GetNameFromUserIdAsync, Players, id)
+		c = { userId = id, nick = okNome and nome or nick }
+	else
+		c = false
+	end
+	nickCache[chave] = c
+	return c
+end
+
+local function nova(user: string, vip: boolean): Entrada
+	local v = vinculo[user]
+	return { tiktokUser = user, userId = v and v.userId, nick = v and v.nick, vip = vip }
+end
+
+-- VIP entra depois dos outros VIPs; normal entra no fim. Cheia: sai o não-VIP mais antigo.
+local function inserir(e: Entrada)
+	if #pendentes >= Config.FILA_MAX then
+		for i, p in pendentes do
+			if not p.vip then
+				table.remove(pendentes, i)
+				presentes[p.tiktokUser] = nil
+				break
+			end
+		end
+		if #pendentes >= Config.FILA_MAX then return end -- só VIPs: espera
+	end
+	local pos = #pendentes + 1
+	if e.vip then
+		pos = 1
+		while pendentes[pos] and pendentes[pos].vip do pos += 1 end
+	end
+	table.insert(pendentes, pos, e)
+	presentes[e.tiktokUser] = true
+end
+
+-- comentário: tenta o nick, vincula e entra (uma vez só, respeitando o cooldown)
+function Queue.comentar(user: string, texto: string)
+	if user == "" then return end
+	local t = (texto or ""):match("^%s*(.-)%s*$"):gsub("^@", "")
+	if Queue.pareceNick(t) then
+		local r = resolver(t)
+		if r then
+			vinculo[user] = r
+			-- já está esperando: só atualiza o avatar
+			for _, p in pendentes do
+				if p.tiktokUser == user then
+					p.userId, p.nick = r.userId, r.nick
+				end
+			end
+		end
+	end
+	if presentes[user] or (cooldown[user] and os.clock() < cooldown[user]) then return end
+	inserir(nova(user, false))
+end
+
+-- presente (qualquer valor por enquanto = Tier 1): fura a fila, ignora o cooldown
+function Queue.presente(user: string, _moedas: number)
+	if user == "" then return end
+	for i, p in pendentes do
+		if p.tiktokUser == user then
+			table.remove(pendentes, i)
+			p.vip = true
+			inserir(p)
+			return
+		end
+	end
+	if presentes[user] then return end -- já está na trilha ou na janela
+	inserir(nova(user, true))
+end
+
+function Queue.proximo(): Entrada?
+	return table.remove(pendentes, 1)
+end
+
+function Queue.espiar(): Entrada?
+	return pendentes[1]
+end
+
+-- volta pra frente (saiu da trilha pra dar lugar a um VIP)
+function Queue.devolver(e: Entrada)
+	table.insert(pendentes, 1, e)
+	presentes[e.tiktokUser] = true
+end
+
+-- foi julgado: libera e começa o cooldown
+function Queue.saiu(user: string)
+	presentes[user] = nil
+	cooldown[user] = os.clock() + Config.COOLDOWN
+end
+
+function Queue.tamanho(): number
+	return #pendentes
+end
+
+return Queue

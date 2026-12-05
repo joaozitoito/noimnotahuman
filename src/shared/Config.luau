@@ -43,4 +43,13 @@ return {
 	ANDARILHOS = { 1, 156, 261, 3, 16 },
 	AMIGOS_DE = "rafaelcpret", -- andarilhos vêm da friendlist dessa conta; nil = só a lista acima
 	MAX_AMIGOS = 200,
+
+	-- fila da live (GDD §4)
+	FILA_MAX = 30,
+	COOLDOWN = 120, -- segundos até a mesma pessoa poder entrar de novo
+
+	-- ponte (GDD §9.1): URL/segredo nos atributos PonteUrl/PonteSegredo do ServerStorage
+	POLL = 1,
+	SIMULAR_NO_STUDIO = true, -- sem PonteUrl, o Studio inventa comentários pra testar
+	SIM_INTERVALO = NumberRange.new(2, 6),
 }

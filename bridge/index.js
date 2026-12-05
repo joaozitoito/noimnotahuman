@@ -1,0 +1,117 @@
+// Ponte TikTok Live -> Roblox (GDD §9.1).
+// O Roblox não recebe HTTP de fora, então ele busca: GET /events?after=<id> com header X-Secret.
+// Uso:  node index.js            (lê TIKTOK_USER do .env / ambiente)
+//       node index.js --fake     (eventos aleatórios, sem live)
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+
+// .env simples (CHAVE=valor por linha), sem dependência
+const envPath = path.join(__dirname, ".env");
+if (fs.existsSync(envPath)) {
+  for (const linha of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const m = linha.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2];
+  }
+}
+
+const FAKE = process.argv.includes("--fake");
+const PORT = Number(process.env.PORT || 3000);
+const SECRET = process.env.SECRET || "";
+const TIKTOK_USER = process.env.TIKTOK_USER || "";
+const MAX_GUARDADOS = 1000; // live de horas: nada acumula
+const POR_PEDIDO = 50;
+
+if (!SECRET) {
+  console.error("Falta SECRET no .env (qualquer texto longo; o mesmo vai no Config.luau).");
+  process.exit(1);
+}
+
+const bootId = String(Date.now()); // ponte reiniciou -> Roblox vê bootId novo e zera o "after"
+let proximoId = 1;
+let eventos = [];
+let ultimoPolling = Date.now();
+
+function publicar(e) {
+  const ev = { id: proximoId++, type: e.type, tiktokUser: e.tiktokUser || "", text: e.text || "", coins: e.coins || 0, likeCount: e.likeCount || 0 };
+  eventos.push(ev);
+  if (eventos.length > MAX_GUARDADOS) eventos = eventos.slice(-MAX_GUARDADOS);
+  console.log(`[${ev.id}] ${ev.type} @${ev.tiktokUser} ${ev.text}${ev.coins ? " " + ev.coins + " moedas" : ""}${ev.likeCount ? " " + ev.likeCount + " likes" : ""}`);
+}
+
+// --- servidor pro Roblox ---
+http
+  .createServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    if (url.pathname !== "/events") {
+      res.writeHead(404).end();
+      return;
+    }
+    if (req.headers["x-secret"] !== SECRET) {
+      res.writeHead(401).end();
+      return;
+    }
+    ultimoPolling = Date.now();
+    const after = Number(url.searchParams.get("after") || 0);
+    const novos = eventos.filter((e) => e.id > after).slice(0, POR_PEDIDO);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ bootId, events: novos }));
+  })
+  .listen(PORT, () => console.log(`Ponte ouvindo em http://localhost:${PORT}/events ${FAKE ? "(modo --fake)" : "(live @" + TIKTOK_USER + ")"}`));
+
+// sinal de vida: Roblox parou de buscar?
+setInterval(() => {
+  if (Date.now() - ultimoPolling > 60000) console.log("ALERTA: ROBLOX PAROU (60 s sem polling)");
+}, 30000);
+
+// --- origem dos eventos ---
+if (FAKE) {
+  const nicks = ["Roblox", "builderman", "rafaelcpret", "kkkkk entra eu", "nick_que_nao_existe_123", "Shedletsky", "@stickmasterluke", "oi"];
+  const quem = () => "fake_" + Math.floor(Math.random() * 40);
+  setInterval(() => {
+    const r = Math.random();
+    if (r < 0.75) publicar({ type: "chat", tiktokUser: quem(), text: nicks[Math.floor(Math.random() * nicks.length)] });
+    else if (r < 0.9) publicar({ type: "like", tiktokUser: quem(), likeCount: 1 + Math.floor(Math.random() * 15) });
+    else publicar({ type: "gift", tiktokUser: quem(), coins: [1, 1, 5, 10, 99, 1000][Math.floor(Math.random() * 6)] });
+  }, 1500);
+} else {
+  if (!TIKTOK_USER) {
+    console.error("Falta TIKTOK_USER no .env (o @ da conta que faz a live, sem o @).");
+    process.exit(1);
+  }
+  const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require("tiktok-live-connector");
+  const conexao = new TikTokLiveConnection(TIKTOK_USER, { enableExtendedGiftInfo: false });
+
+  conexao.on(WebcastEvent.CHAT, (d) => publicar({ type: "chat", tiktokUser: d.user?.uniqueId, text: d.comment }));
+  conexao.on(WebcastEvent.LIKE, (d) => publicar({ type: "like", tiktokUser: d.user?.uniqueId, likeCount: d.likeCount }));
+  conexao.on(WebcastEvent.SOCIAL, (d) => {
+    if (String(d.displayType || "").includes("follow")) publicar({ type: "follow", tiktokUser: d.user?.uniqueId });
+  });
+  conexao.on(WebcastEvent.GIFT, (d) => {
+    // combo só conta no fim (repeatEnd), com o total
+    if (d.giftDetails?.giftType === 1 && !d.repeatEnd) return;
+    const coins = (d.giftDetails?.diamondCount || 0) * (d.repeatCount || 1);
+    publicar({ type: "gift", tiktokUser: d.user?.uniqueId, coins });
+  });
+
+  // reconexão pra sempre: 5 s, 10 s, 30 s, depois a cada 60 s
+  const esperas = [5, 10, 30];
+  let tentativa = 0;
+  async function conectar() {
+    try {
+      const estado = await conexao.connect();
+      tentativa = 0;
+      console.log(`Conectado na live de @${TIKTOK_USER} (sala ${estado.roomId})`);
+    } catch (err) {
+      const s = esperas[tentativa] ?? 60;
+      tentativa++;
+      console.log(`Não conectou (${err?.message || err}). Tentando de novo em ${s} s...`);
+      setTimeout(conectar, s * 1000);
+    }
+  }
+  conexao.on(ControlEvent.DISCONNECTED, () => {
+    console.log("Desconectou do TikTok.");
+    setTimeout(conectar, 5000);
+  });
+  conectar();
+}

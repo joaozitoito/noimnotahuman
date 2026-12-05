@@ -1,0 +1,13 @@
+{
+  "name": "quem-ta-ai-ponte",
+  "private": true,
+  "description": "Ponte TikTok Live -> Roblox (polling)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "fake": "node index.js --fake"
+  },
+  "dependencies": {
+    "tiktok-live-connector": "^2.5.0"
+  }
+}

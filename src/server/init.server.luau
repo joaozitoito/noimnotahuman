@@ -5,7 +5,10 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local RagdollPhysics = require(ReplicatedStorage.Shared.RagdollPhysics)
+local TextService = game:GetService("TextService")
 local Evaluator = require(script.Evaluator)
+local Queue = require(script.Queue)
+local Bridge = require(script.Bridge)
 
 -- servidor manda, cliente desenha (laudo, roleta, carimbo)
 local Fx = Instance.new("RemoteEvent")
@@ -97,23 +100,45 @@ if Config.AMIGOS_DE then
 	print(ok and ("andarilhos: " .. #andarilhos .. " amigos de " .. Config.AMIGOS_DE) or ("friendlist falhou: " .. tostring(err)))
 end
 
+-- texto de fora do Roblox (o @ do TikTok) passa pelo filtro antes de aparecer (GDD §4)
+local function filtrar(texto: string): string
+	local p = Players:GetPlayers()[1]
+	if not p then return texto end -- shortcut: sem jogador no servidor não dá pra filtrar; na live o streamer está lá
+	local ok, r = pcall(function()
+		return TextService:FilterStringAsync(texto, p.UserId):GetNonChatStringForBroadcastAsync()
+	end)
+	return ok and r or "########"
+end
+
 -- laudo de cada visitante, calculado enquanto ele espera na fila (GetProductInfo demora)
 local laudos: { [Model]: any } = {}
+local entradas: { [Model]: Queue.Entrada } = {} -- quem veio da live (andarilho não tem)
 
--- cria um visitante lá no fundo da trilha
-local function novoVisitante(): Model
-	local id = andarilhos[rng:NextInteger(1, #andarilhos)]
+-- cria um visitante lá no fundo da trilha: alguém da live ou, sem ninguém, um andarilho
+local function novoVisitante(entrada: Queue.Entrada?): Model
+	local id
+	if entrada then
+		id = entrada.userId -- nil = nick não achado: avatar padrão
+	else
+		id = andarilhos[rng:NextInteger(1, #andarilhos)]
+	end
 	local rig, desc = carregarAvatar(id)
+	local nomeTela = entrada and ("@" .. filtrar(entrada.tiktokUser)) or "ANDARILHO"
 	task.spawn(function()
-		local ok, nome = pcall(Players.GetNameFromUserIdAsync, Players, id)
+		local nome = entrada and entrada.nick
+		if not nome and id then
+			local ok, n = pcall(Players.GetNameFromUserIdAsync, Players, id)
+			nome = ok and n or nil
+		end
 		local laudo = Evaluator.avaliar(desc)
-		laudo.sujeito = "@ANDARILHO"
-		laudo.roblox = (desc and ok) and nome or "—"
+		laudo.sujeito = entrada and nomeTela or "@ANDARILHO"
+		laudo.roblox = (desc and nome) or "—"
 		laudo.userId = desc and id or nil
 		laudos[rig] = laudo
 	end)
-	rig.Name = "Andarilho"
-	plaquinha(rig, "ANDARILHO")
+	entradas[rig] = entrada
+	rig.Name = entrada and "Visitante" or "Andarilho"
+	plaquinha(rig, nomeTela)
 	local hum = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.WalkSpeed = Config.VELOCIDADE
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -149,28 +174,90 @@ end
 -- fila: os 4 primeiros ficam parados na trilha
 local fila: { Model } = {}
 
-local function completarFila()
-	while #fila < Config.FILA_VISIVEL do
-		local rig = novoVisitante()
-		table.insert(fila, rig)
-		local i = #fila
-		task.spawn(andar, rig, lugarDaFila(i))
-	end
-end
-
 local function avancarFila()
 	for i, rig in fila do
 		task.spawn(andar, rig, lugarDaFila(i))
 	end
 end
 
-completarFila()
+local function descartar(rig: Model)
+	laudos[rig] = nil
+	entradas[rig] = nil
+	rig:Destroy()
+end
+
+-- a trilha mostra os 4 próximos: gente da live tem preferência sobre andarilho, VIP vai pra frente
+local sincronizando = false
+local function sincronizarFila()
+	if sincronizando then return end
+	sincronizando = true
+	while true do
+		local prox = Queue.espiar()
+		local temAndarilho, temNormal = false, false
+		for _, r in fila do
+			local e = entradas[r]
+			if not e then temAndarilho = true elseif not e.vip then temNormal = true end
+		end
+		if prox and (#fila < Config.FILA_VISIVEL or temAndarilho or (prox.vip and temNormal)) then
+			local e = Queue.proximo() :: Queue.Entrada
+			local rig = novoVisitante(e)
+			local pos = #fila + 1
+			if e.vip then
+				pos = 1
+				while fila[pos] and entradas[fila[pos]] and entradas[fila[pos]].vip do pos += 1 end
+			end
+			table.insert(fila, pos, rig)
+			-- passou de 4: sai o último andarilho; se não tiver, o último normal volta pra fila de espera
+			while #fila > Config.FILA_VISIVEL do
+				local sai
+				for i = #fila, 1, -1 do
+					if not entradas[fila[i]] then sai = i break end
+				end
+				if not sai then
+					for i = #fila, 1, -1 do
+						if not entradas[fila[i]].vip then sai = i break end
+					end
+				end
+				sai = sai or #fila
+				local r = table.remove(fila, sai)
+				if entradas[r] then Queue.devolver(entradas[r]) end
+				descartar(r)
+			end
+		elseif not prox and #fila < Config.FILA_VISIVEL then
+			table.insert(fila, novoVisitante(nil))
+		else
+			break
+		end
+		avancarFila()
+	end
+	sincronizando = false
+end
+
+-- eventos da live (ou do simulador do Studio)
+Bridge.iniciar(function(e)
+	if e.type == "chat" then
+		Queue.comentar(e.tiktokUser, e.text or "")
+	elseif e.type == "gift" then
+		Queue.presente(e.tiktokUser, e.coins or 0)
+	end
+end)
+
+-- quem comenta aparece logo na trilha, sem esperar o ciclo
+task.spawn(function()
+	while true do
+		sincronizarFila()
+		task.wait(0.5)
+	end
+end)
+
+sincronizarFila()
 task.wait(4) -- primeiros chegarem nos lugares
 
 while true do
 	local rig = table.remove(fila, 1)
 	avancarFila()
-	completarFila()
+	task.spawn(sincronizarFila)
+	if not rig then task.wait(0.3) end
 
 	if rig and rig.Parent and rig.PrimaryPart then
 		andar(rig, Config.MARCA)
@@ -207,6 +294,9 @@ while true do
 
 		local ouro = aprovado and laudo.preco >= Config.OURO_MIN and rng:NextNumber() < Config.OURO_CHANCE
 		Fx:FireAllClients("veredito", { aprovado = aprovado, ouro = ouro, rig = rig, preco = laudo.preco })
+		local entrada = entradas[rig]
+		entradas[rig] = nil
+		if entrada then Queue.saiu(entrada.tiktokUser) end
 		print(aprovado and "HUMANO" or "VISITANTE", laudo.roblox, laudo.preco, laudo.classe, math.floor(c * 100) .. "%")
 
 		if aprovado then

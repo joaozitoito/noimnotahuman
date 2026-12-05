@@ -6,3 +6,7 @@
 /*.rbxl.lock
 
 sourcemap.json
+
+# ponte
+bridge/node_modules/
+bridge/.env
