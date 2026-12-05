@@ -214,7 +214,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- laudo (classificação e anomalias)
-local laudo = painel(area, UDim2.fromScale(0.05, 0.6), UDim2.fromScale(0.83, 0.07))
+local laudo = painel(area, UDim2.fromScale(0.05, 0.68), UDim2.fromScale(0.83, 0.07)) -- abaixo do corpo, onde a roleta entra depois
 laudo.Visible = false
 local linhas = {}
 for i = 1, 2 do
@@ -352,7 +352,7 @@ end
 -- rótulos: orbitam com a roda mas ficam sempre em pé
 local function rotulo(texto: string): (Frame, TextLabel)
 	local s = suporte(roda, 0, 7)
-	local t = label(s, UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.38, 0.085), BRANCO, Enum.Font.GothamBlack)
+	local t = label(s, UDim2.fromScale(0.5, 0.17), UDim2.fromScale(0.34, 0.08), BRANCO, Enum.Font.GothamBlack)
 	t.AnchorPoint = Vector2.new(0.5, 0.5)
 	t.TextXAlignment = Enum.TextXAlignment.Center
 	t.Text = texto
@@ -429,7 +429,7 @@ local function pintarRoda(chance: number)
 end
 
 -- "POR UM FIO!" e carimbo
-local aviso = label(area, UDim2.fromScale(0.05, 0.495), UDim2.fromScale(0.83, 0.035), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
+local aviso = label(area, UDim2.fromScale(0.05, 0.455), UDim2.fromScale(0.83, 0.04), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
 aviso.TextXAlignment = Enum.TextXAlignment.Center
 
 local carimbo = label(area, UDim2.fromScale(0.15, 0.5), UDim2.fromScale(0.7, 0.075), VERDE, Enum.Font.GothamBlack) -- logo acima da roleta, sem cobrir a roda

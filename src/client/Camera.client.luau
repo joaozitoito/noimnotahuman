@@ -40,17 +40,17 @@ local function desejado(): (CFrame, number)
 		return CFrame.lookAt(POSICAO, p + Vector3.new(0, 1.4, 0)), 40
 	elseif plano == "scan" then -- de frente, empurrando devagar
 		local d = math.max(10.5 - t * 1.5, 9)
-		return CFrame.lookAt(p + Vector3.new(0, 1, d), p + Vector3.new(0, 1.4, 0)), 65
+		return CFrame.lookAt(p + Vector3.new(0, 1, d), p + Vector3.new(0, 0.9, 0)), 78
 	elseif plano == "laudo" then -- gira em volta enquanto os itens pipocam
 		local a = math.rad(-40 + 80 * math.min(t / Config.TEMPO_INSPECAO, 1))
-		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9.5, 1, math.cos(a) * 9.5), p + Vector3.new(0, 1.4, 0)), 65
+		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9.5, 1, math.cos(a) * 9.5), p + Vector3.new(0, 0.9, 0)), 78
 	elseif plano == "roleta" then -- close, inclinado (suspense)
-		local d = math.max(7.5 - t * 0.8, 6.5)
-		-- rosto na faixa de cima (~32%): a roda da roleta ocupa 55–75% da tela
-		return CFrame.lookAt(p + Vector3.new(0.6, 2.4, d), p + Vector3.new(0, 1.8, 0)) * CFrame.Angles(0, 0, math.rad(7)), 55
+		local d = math.max(9.5 - t * 0.8, 8.5)
+		-- plano aberto com o avatar inteiro acima da roda (a roleta ocupa 58–82% da tela)
+		return CFrame.lookAt(p + Vector3.new(0.6, 2, d), p + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, 0, math.rad(6)), 72
 	elseif plano == "heroi" then -- de baixo pra cima, girando enquanto ele dança
 		local a = math.rad(-30 + t * 20)
-		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9, -3, math.cos(a) * 9), p + Vector3.new(0, 1.5, 0)), 70
+		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9, -3, math.cos(a) * 9), p + Vector3.new(0, 1.5, 0)), 80
 	else -- "voo": da janela, segue o reprovado voando
 		return CFrame.lookAt(POSICAO, p), 62
 	end
