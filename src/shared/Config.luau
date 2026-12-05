@@ -53,6 +53,19 @@ return {
 	OURO_CHANCE = 0.5, -- ...e mesmo assim é sorte
 	CHANCE_QUASE = 0.25, -- roleta para colada na borda da zona ("POR UM FIO!")
 
+	-- presentes por valor (moedas somadas da pessoa); vale o maior degrau alcançado (tabelinha da live)
+	PRESENTE_MALUCA = 5, -- roleta maluca no julgamento dela
+	PRESENTE_BONUS = 30, -- +BONUS_CHANCE de ser aprovado
+	BONUS_CHANCE = 0.2,
+	PRESENTE_GARANTIDO = 99, -- aprovação garantida
+	PRESENTE_OURO = 500, -- aprovação + chuva de ouro
+	LIKES_APAGAO = 500, -- a cada tantas curtidas da live, o próximo julgamento tem APAGÃO
+
+	-- narração do porteiro: um mp3 só com as 29 falas (audio/porteiro.mp3); 0 = sem voz até subir o áudio
+	NARRACAO_ID = 0,
+	NARRACAO_VOLUME = 1,
+	CTA_INTERVALO = 75, -- de tanto em tanto tempo o porteiro chama o chat (nick / presente)
+
 	-- eventos aleatórios pra o ciclo não ser sempre igual (nunca o mesmo duas vezes seguidas)
 	EVENTO_CHANCE = 0.35,
 	TEMPO_APAGAO = 1.8, -- luz cai antes do veredito

@@ -25,6 +25,7 @@ local SONS = {
 	voo = { "rbxassetid://9126229255", 0.8 },
 	apagao = { "rbxassetid://9117869243", 0.9 },
 	fio = { "rbxassetid://9125648149", 0.7 },
+	caixa = { "rbxassetid://9113728049", 0.8 },
 }
 local sons: { [string]: Sound } = {}
 for nome, d in SONS do
@@ -47,6 +48,53 @@ local function tocar(nome: string, tom: number?)
 	else
 		SoundService:PlayLocalSound(snd)
 	end
+end
+
+-- narração do porteiro: um áudio só com as falas em sequência; cada fala = {início, fim} em segundos
+local FALAS = {
+	{ 0.0, 1.45 }, { 2.95, 5.25 }, { 6.2, 9.3 }, { 9.78, 11.6 }, { 12.05, 14.1 }, -- 1-5 chegada
+	{ 14.53, 16.7 }, { 17.02, 19.05 }, { 19.33, 22.55 }, { 22.93, 24.7 }, -- 6-9 inspeção (8 = roupa padrão)
+	{ 25.1, 26.5 }, { 26.93, 28.55 }, { 28.88, 31.35 }, -- 10-12 roleta
+	{ 31.73, 33.45 }, { 33.73, 35.85 }, { 36.13, 37.95 }, { 38.2, 40.85 }, -- 13-16 humano
+	{ 41.3, 43.2 }, { 43.55, 45.4 }, { 45.75, 47.42 }, { 47.7, 50.26 }, -- 17-20 visitante
+	{ 50.4, 52.5 }, { 52.78, 54.89 }, { 54.93, 57.14 }, { 57.25, 59.45 }, { 59.49, 61.13 }, -- 21 fio, 22 pergunta, 23 fura-fila, 24 apagão, 25 maluca
+	{ 61.15, 63.93 }, { 63.96, 66.73 }, { 66.77, 68.58 }, { 68.66, 71.36 }, -- 26-27 chamada, 28 presente, 29 fila vazia
+}
+local GRUPOS = {
+	chegada = { 1, 2, 3, 4, 5 },
+	itens = { 6, 7, 9 },
+	padrao = { 8 },
+	roleta = { 10, 11, 12 },
+	humano = { 13, 14, 15, 16 },
+	visitante = { 17, 18, 19, 20 },
+	fio = { 21 },
+	pergunta = { 22 },
+	furafila = { 23 },
+	apagao = { 24 },
+	maluca = { 25 },
+	chamada = { 26, 27 },
+	presente = { 28 },
+}
+local voz = Instance.new("Sound")
+voz.Name = "Porteiro"
+voz.SoundId = Config.NARRACAO_ID ~= 0 and ("rbxassetid://" .. Config.NARRACAO_ID) or ""
+voz.Volume = Config.NARRACAO_VOLUME
+voz.Parent = SoundService
+local falaVez, ultimaFala = 0, 0
+local function falar(grupo: string)
+	if voz.SoundId == "" then return end
+	local g = GRUPOS[grupo]
+	if not g then return end
+	local n = g[rng:NextInteger(1, #g)]
+	local f = FALAS[n]
+	falaVez += 1
+	local vez = falaVez
+	ultimaFala = os.clock()
+	voz.TimePosition = math.max(f[1] - 0.05, 0)
+	voz:Play()
+	task.delay(f[2] - f[1] + 0.15, function()
+		if falaVez == vez then voz:Stop() end
+	end)
 end
 
 local gui = Instance.new("ScreenGui")
@@ -662,6 +710,17 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 	end
 	if tipo == "evento" then
 		mostrarEvento(dados)
+		falar(dados.voz or "")
+		return
+	end
+	if tipo == "presente" then
+		mostrarEvento({ nome = "🎁 PRESENTE!", texto = dados.quem .. " · " .. dados.moedas .. " moedas" })
+		tocar("caixa")
+		falar("presente")
+		return
+	end
+	if tipo == "chegada" then
+		falar("chegada")
 		return
 	end
 	if tipo == "scan" then
@@ -677,6 +736,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		-- ficha entra com pulo
 		ficha.Visible = true
 		pop(fichaEscala, 0.3, 0.35)
+		falar((dados.preco or 0) == 0 and "padrao" or "itens")
 		emoji.Text = "❔"
 		nota.Text = "?/10"
 		contador.Value = 0
@@ -741,6 +801,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		pintarRoda(dados.chance)
 		roleta.Visible = true
 		pop(roletaEscala, 0.3, 0.3)
+		if not dados.maluca then falar("roleta") end -- na maluca quem fala é o evento
 		-- várias voltas, desacelerando (quint), parando com o alvo embaixo do ponteiro
 		local T = Config.TEMPO_ROLETA - 0.15 + (dados.maluca and Config.EXTRA_MALUCA or 0)
 		local final = -(360 * (dados.maluca and 9 or 5) + dados.alvo * 360)
@@ -769,6 +830,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		if giro == meu and dados.quase then
 			aviso.Text = "POR UM FIO!"
 			tocar("fio")
+			falar("fio")
 			pop(escalaDe(aviso), 1.6, 0.3)
 		end
 	elseif tipo == "veredito" then
@@ -779,6 +841,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		carimbo.Visible = true
 		tocar("carimbo")
 		tocar(dados.aprovado and "humano" or "visitante")
+		falar(dados.aprovado and "humano" or "visitante")
 		if not dados.aprovado then task.delay(Config.FREEZE, tocar, "voo") end
 		pop(escala, 3, 0.35)
 		-- roda: aro e miolo na cor do resultado, pulo e raios girando atrás
@@ -797,5 +860,13 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		if dados.ouro then pop(valorEscala, 1.6, 0.5) end
 		task.wait(Config.TEMPO_VEREDITO - 0.2)
 		if giro == meu then esconderTudo() end
+	end
+end)
+
+-- fila parada ou porteiro calado faz tempo: chama o chat (nick / presente)
+task.spawn(function()
+	while true do
+		task.wait(5)
+		if os.clock() - ultimaFala > Config.CTA_INTERVALO then falar("chamada") end
 	end
 end)

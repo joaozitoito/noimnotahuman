@@ -377,11 +377,18 @@ end
 avancarFila()
 
 -- eventos da live (ou do simulador do Studio)
+local curtidas, apagaoPorLikes = 0, false
 Bridge.iniciar(function(e)
 	if e.type == "chat" then
 		Queue.comentar(e.tiktokUser, e.text or "")
 	elseif e.type == "gift" then
 		Queue.presente(e.tiktokUser, e.coins or 0)
+		local nome = filtrar(e.tiktokUser or "")
+		Fx:FireAllClients("presente", { quem = "@" .. nome, moedas = e.coins or 0 })
+	elseif e.type == "like" then
+		local antes = curtidas
+		curtidas += e.likeCount or 0
+		if curtidas // Config.LIKES_APAGAO > antes // Config.LIKES_APAGAO then apagaoPorLikes = true end
 	end
 end)
 
@@ -422,7 +429,7 @@ end
 
 -- FURA-FILA: um andarilho passa correndo pela fila e é arremessado antes de chegar na janela
 local function furaFila()
-	Fx:FireAllClients("evento", { nome = "FURA-FILA!", texto = "volta pro fim da fila" })
+	Fx:FireAllClients("evento", { nome = "FURA-FILA!", texto = "volta pro fim da fila", voz = "furafila" })
 	local f = novoVisitante(nil, Vector3.new(-5, 3, Config.MARCA.Z - 45))
 	local placa = f:FindFirstChild("Plaquinha", true)
 	if placa then placa.Enabled = false end
@@ -438,14 +445,17 @@ while true do
 	if not rig then task.wait(0.3) end
 
 	if rig and rig.Parent and rig.PrimaryPart then
+		local moedas = (entradas[rig] and entradas[rig].moedas) or 0
 		local evento = sortearEvento()
+		if moedas >= Config.PRESENTE_MALUCA then evento = "maluca" end -- presente: a roleta dele endoida
+		if apagaoPorLikes then evento, apagaoPorLikes = "apagao", false end
 		Fx:FireAllClients("chegada", { rig = rig })
 		andar(rig, Config.MARCA)
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
 		if evento == "pergunta" then
 			-- PERGUNTA DE SEGURANÇA: a faixa pergunta, o visitante responde besteira
 			local q = sortear(Config.PERGUNTAS)
-			Fx:FireAllClients("evento", { nome = "PERGUNTA DE SEGURANÇA", texto = q.p })
+			Fx:FireAllClients("evento", { nome = "PERGUNTA DE SEGURANÇA", texto = q.p, voz = "pergunta" })
 			task.wait(1.2)
 			balao(rig, sortear(q.r), Config.TEMPO_SCAN + 1.6)
 		else
@@ -466,6 +476,13 @@ while true do
 		local laudo = laudos[rig] or Evaluator.avaliar(nil)
 		laudos[rig] = nil
 		local aprovado = laudo.aprovado
+		-- presente pesa no julgamento (tabelinha): +chance a partir de BONUS, garantido a partir de GARANTIDO
+		if moedas >= Config.PRESENTE_GARANTIDO then
+			aprovado = true
+		elseif moedas >= Config.PRESENTE_BONUS then
+			laudo.chance = math.min(laudo.chance + Config.BONUS_CHANCE, 0.98)
+			aprovado = rng:NextNumber() < laudo.chance
+		end
 
 		Fx:FireAllClients("laudo", laudo)
 		if evento == "furafila" then task.spawn(furaFila) end
@@ -483,16 +500,16 @@ while true do
 			alvo = quase and c + 0.015 or c + (1 - c) * rng:NextNumber(0.15, 0.9)
 		end
 		local maluca = evento == "maluca"
-		if maluca then Fx:FireAllClients("evento", { nome = "ROLETA MALUCA!", texto = "segura que ela endoidou" }) end
+		if maluca then Fx:FireAllClients("evento", { nome = "ROLETA MALUCA!", texto = "segura que ela endoidou", voz = "maluca" }) end
 		Fx:FireAllClients("roleta", { chance = c, alvo = math.clamp(alvo, 0.01, 0.99), quase = quase, maluca = maluca })
 		task.wait(Config.TEMPO_ROLETA + (maluca and Config.EXTRA_MALUCA or 0))
 		if evento == "apagao" then
 			-- APAGÃO: a luz cai bem na hora do resultado
-			Fx:FireAllClients("evento", { nome = "APAGÃO!", texto = "", apagao = Config.TEMPO_APAGAO })
+			Fx:FireAllClients("evento", { nome = "APAGÃO!", texto = "", apagao = Config.TEMPO_APAGAO, voz = "apagao" })
 			task.wait(Config.TEMPO_APAGAO)
 		end
 
-		local ouro = aprovado and laudo.preco >= Config.OURO_MIN and rng:NextNumber() < Config.OURO_CHANCE
+		local ouro = aprovado and ((laudo.preco >= Config.OURO_MIN and rng:NextNumber() < Config.OURO_CHANCE) or moedas >= Config.PRESENTE_OURO)
 		Fx:FireAllClients("veredito", { aprovado = aprovado, ouro = ouro, rig = rig, preco = laudo.preco })
 		local entrada = entradas[rig]
 		entradas[rig] = nil

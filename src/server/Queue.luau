@@ -4,12 +4,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 
-export type Entrada = { tiktokUser: string, userId: number?, nick: string?, vip: boolean }
+export type Entrada = { tiktokUser: string, userId: number?, nick: string?, vip: boolean, moedas: number }
 
 local Queue = {}
 
 local pendentes: { Entrada } = {}
 local presentes: { [string]: boolean } = {} -- na fila pendente, na trilha ou na janela
+local ativos: { [string]: Entrada } = {} -- mesma coisa, com a entrada (pra somar presente de quem já está na trilha)
 local cooldown: { [string]: number } = {}
 local vinculo: { [string]: { userId: number, nick: string } } = {}
 local nickCache: { [string]: any } = {} -- nick minúsculo -> {userId, nick} | false
@@ -40,7 +41,7 @@ end
 
 local function nova(user: string, vip: boolean): Entrada
 	local v = vinculo[user]
-	return { tiktokUser = user, userId = v and v.userId, nick = v and v.nick, vip = vip }
+	return { tiktokUser = user, userId = v and v.userId, nick = v and v.nick, vip = vip, moedas = 0 }
 end
 
 -- VIP entra depois dos outros VIPs; normal entra no fim. Cheia: sai o não-VIP mais antigo.
@@ -50,6 +51,7 @@ local function inserir(e: Entrada)
 			if not p.vip then
 				table.remove(pendentes, i)
 				presentes[p.tiktokUser] = nil
+				ativos[p.tiktokUser] = nil
 				break
 			end
 		end
@@ -62,6 +64,7 @@ local function inserir(e: Entrada)
 	end
 	table.insert(pendentes, pos, e)
 	presentes[e.tiktokUser] = true
+	ativos[e.tiktokUser] = e
 end
 
 -- comentário: tenta o nick, vincula e entra (uma vez só, respeitando o cooldown)
@@ -84,9 +87,11 @@ function Queue.comentar(user: string, texto: string)
 	inserir(nova(user, false))
 end
 
--- presente (qualquer valor por enquanto = Tier 1): fura a fila, ignora o cooldown
-function Queue.presente(user: string, _moedas: number)
+-- presente: fura a fila e soma as moedas (os efeitos por valor ficam no ciclo, Config.PRESENTE_*)
+function Queue.presente(user: string, moedas: number)
 	if user == "" then return end
+	local ativo = ativos[user]
+	if ativo then ativo.moedas += moedas end
 	for i, p in pendentes do
 		if p.tiktokUser == user then
 			table.remove(pendentes, i)
@@ -95,8 +100,10 @@ function Queue.presente(user: string, _moedas: number)
 			return
 		end
 	end
-	if presentes[user] then return end -- já está na trilha ou na janela
-	inserir(nova(user, true))
+	if presentes[user] then return end -- já está na trilha ou na janela (moedas já somadas)
+	local e = nova(user, true)
+	e.moedas = moedas
+	inserir(e)
 end
 
 function Queue.proximo(): Entrada?
@@ -111,11 +118,13 @@ end
 function Queue.devolver(e: Entrada)
 	table.insert(pendentes, 1, e)
 	presentes[e.tiktokUser] = true
+	ativos[e.tiktokUser] = e
 end
 
 -- foi julgado: libera e começa o cooldown
 function Queue.saiu(user: string)
 	presentes[user] = nil
+	ativos[user] = nil
 	cooldown[user] = os.clock() + Config.COOLDOWN
 end
 
