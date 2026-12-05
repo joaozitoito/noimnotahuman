@@ -140,7 +140,10 @@ local function andar(rig: Model, alvo: Vector3)
 		local raiz = rig.PrimaryPart
 		if not raiz then break end
 		local d = raiz.Position - alvo
-		if Vector2.new(d.X, d.Z).Magnitude < 1.5 then break end
+		local dist = Vector2.new(d.X, d.Z).Magnitude
+		if dist < 1.5 then break end
+		-- longe do lugar: corre (a trilha é comprida); perto: volta pro passo normal
+		hum.WalkSpeed = dist > Config.LONGE and Config.VELOCIDADE_LONGE or Config.VELOCIDADE
 		hum:MoveTo(alvo)
 		task.wait(0.25)
 	end
@@ -262,7 +265,7 @@ local laudos: { [Model]: any } = {}
 local entradas: { [Model]: Queue.Entrada } = {} -- quem veio da live (andarilho não tem)
 
 -- cria um visitante lá no fundo da trilha: alguém da live ou, sem ninguém, um andarilho
-local function novoVisitante(entrada: Queue.Entrada?): Model
+local function novoVisitante(entrada: Queue.Entrada?, nascerEm: Vector3?): Model
 	local id
 	if entrada then
 		id = entrada.userId -- nil = nick não achado: avatar padrão
@@ -293,7 +296,8 @@ local function novoVisitante(entrada: Queue.Entrada?): Model
 		if p:IsA("BasePart") then p.CollisionGroup = "Visitantes" end
 	end
 	locomover(rig, hum)
-	rig:PivotTo(CFrame.lookAt(Vector3.new(0, 4, Config.SURGE_Z), Config.MARCA))
+	local onde = nascerEm or Vector3.new(0, 3, Config.SURGE_Z)
+	rig:PivotTo(CFrame.lookAt(onde + Vector3.new(0, 1, 0), Config.MARCA))
 	rig.Parent = pasta
 	rig.PrimaryPart:SetNetworkOwner(nil)
 	return rig
@@ -390,6 +394,13 @@ local function sincronizarFila()
 	sincronizando = false
 end
 
+-- ao abrir, a fila já nasce pronta nos lugares (sem esperar todo mundo vir lá do fundo).
+-- Antes do simulador e do loop de sincronizar, senão os dois enchem a fila ao mesmo tempo.
+for i = 1, Config.FILA_VISIVEL do
+	table.insert(fila, novoVisitante(nil, lugarDaFila(i)))
+end
+avancarFila()
+
 -- eventos da live (ou do simulador do Studio)
 Bridge.iniciar(function(e)
 	if e.type == "chat" then
@@ -421,7 +432,7 @@ task.spawn(function()
 end)
 
 sincronizarFila()
-task.wait(4) -- primeiros chegarem nos lugares
+task.wait(1)
 
 while true do
 	local rig = table.remove(fila, 1)
@@ -482,17 +493,9 @@ while true do
 		if aprovado then
 			balao(rig, sortear(Config.FALAS_APROVADO), Config.TEMPO_VEREDITO)
 			task.spawn(function()
-				-- dourado: a dança clássica; comum: comemora ou dança boba
-				animar(rig, ouro and Config.ANIM_DANCA or sortear({ Config.ANIM_COMEMORAR, Config.ANIM_DANCAS[1], Config.ANIM_DANCAS[2] }), Config.TEMPO_VEREDITO)
+				-- passinho do Jamal: dança ali e sai de cena ainda dançando (a dança fica por cima do andar)
+				animar(rig, Config.ANIM_APROVADO)
 				task.wait(Config.TEMPO_VEREDITO)
-				-- sai pulando feito criança
-				local h = rig:FindFirstChildOfClass("Humanoid")
-				task.spawn(function()
-					while h and h.Parent do
-						h.Jump = true
-						task.wait(0.35)
-					end
-				end)
 				andar(rig, Config.PORTA)
 				rig:Destroy()
 			end)

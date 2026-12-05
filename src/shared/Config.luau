@@ -10,6 +10,8 @@ return {
 
 	-- tempos do ciclo (segundos), seção 3 do documento
 	VELOCIDADE = 11,
+	VELOCIDADE_LONGE = 24, -- corre quando está a mais de LONGE studs do lugar (vem do fundo, fila andou)
+	LONGE = 12,
 	TEMPO_SCAN = 1, -- holograma azul na plataforma antes do laudo
 	TEMPO_INSPECAO = 3, -- itens pipocando na grade + valor contando
 	MAX_ITENS = 10,
@@ -24,10 +26,10 @@ return {
 	-- animações padrão R15 do Roblox
 	ANIM_OLHAR = "rbxassetid://507766666", -- idle olhando em volta
 	ANIM_COMEMORAR = "rbxassetid://507770677", -- cheer
-	ANIM_DANCA = "rbxassetid://507771019", -- /e dance (aprovado dança no meio da chuva de dinheiro)
 	ANIM_TCHAU = "rbxassetid://507770239",
 	ANIM_APONTAR = "rbxassetid://507770453",
 	ANIM_RIR = "rbxassetid://507770818",
+	ANIM_APROVADO = "rbxassetid://97090370019340", -- passinho do Jamal (emote "Passinho do Jamal" do catálogo, EMOVA)
 	ANIM_DANCAS = { "rbxassetid://507776043", "rbxassetid://507777268" }, -- /e dance2, dance3 (aprovado comum)
 
 	-- falas bobas no balãozinho (GDD: jogo pra assistir rindo)
