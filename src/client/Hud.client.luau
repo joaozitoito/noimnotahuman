@@ -81,7 +81,10 @@ voz.SoundId = Config.NARRACAO_ID ~= 0 and ("rbxassetid://" .. Config.NARRACAO_ID
 voz.Volume = Config.NARRACAO_VOLUME
 voz.Parent = SoundService
 -- respiro: depois de cada fala o porteiro fica quieto FALA_PAUSA s; momentos comuns só às vezes
-local CHANCE_FALA = { chegada = 0.3, itens = 0.3, padrao = 0.6, roleta = 0.25, humano = 0.55, visitante = 0.55 } -- o resto (eventos, presente, fio, chamada) sempre
+local CHANCE_FALA = {
+	chegada = 0.15, itens = 0.15, padrao = 0.4, roleta = 0.1, humano = 0.35, visitante = 0.35,
+	fio = 0.6, pergunta = 0.7, furafila = 0.7, apagao = 0.7, maluca = 0.7,
+} -- presente e chamada sempre
 local falaVez, ultimaFala, livreEm = 0, 0, 0
 local ultimaDoGrupo: { [string]: number } = {}
 local function falar(grupo: string)
