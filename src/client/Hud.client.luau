@@ -102,11 +102,19 @@ local voz1, voz2 = novaVoz(Config.NARRACAO_ID, "Porteiro"), novaVoz(Config.NARRA
 for grupo, ns in GRUPOS do
 	banco[grupo] = {}
 	if voz1 then
-		for _, n in ns do table.insert(banco[grupo], { voz1, FALAS[n][1], FALAS[n][2] + 0.15 }) end
+		for _, n in ns do
+			-- vai do fim da fala anterior até o começo da próxima: a fala sai inteira mesmo se a marcação errar um pouco
+			local ini = math.max(FALAS[n][1] - 0.12, n > 1 and FALAS[n - 1][2] + 0.02 or 0)
+			local fim = FALAS[n + 1] and FALAS[n + 1][1] - 0.1 or FALAS[n][2] + 0.8
+			table.insert(banco[grupo], { voz1, ini, fim })
+		end
 	end
 end
 if voz2 then
-	for _, f in FALAS2 do table.insert(banco[f[1]], { voz2, f[2], f[3] }) end
+	for i, f in FALAS2 do
+		local fim = FALAS2[i + 1] and FALAS2[i + 1][2] - 0.1 or f[3] + 0.8
+		table.insert(banco[f[1]], { voz2, math.max(f[2] - 0.1, 0), fim })
+	end
 end
 -- respiro: depois de cada fala o porteiro fica quieto FALA_PAUSA s; momentos comuns só às vezes
 local CHANCE_FALA = {
@@ -135,9 +143,11 @@ local function falar(grupo: string)
 	local vez = falaVez
 	ultimaFala = os.clock()
 	livreEm = ultimaFala + (fim - ini) + Config.FALA_PAUSA
-	snd.TimePosition = math.max(ini - 0.05, 0)
+	snd.TimePosition = ini
 	snd:Play()
-	task.delay(fim - ini + 0.05, function()
+	-- para pela posição do áudio (não por relógio): se o som demorar a começar, a fala não corta
+	task.spawn(function()
+		while falaVez == vez and snd.IsPlaying and snd.TimePosition < fim do task.wait() end
 		if falaVez == vez then snd:Stop() end
 	end)
 end
