@@ -1,5 +1,5 @@
 -- Loop principal: fila na trilha -> anda até a janela -> inspeção -> veredito -> próximo.
--- Por enquanto só andarilhos (a ponte do TikTok entra depois).
+-- Quem comenta na live entra na fila (Queue/Bridge); sem ninguém, andarilhos da friendlist.
 local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +21,18 @@ pasta.Parent = workspace
 
 local rng = Random.new()
 
+-- avatar padrão: HumanoidDescription vazio vem todo preto, então usa as cores clássicas do Roblox
+local function descPadrao(): HumanoidDescription
+	local d = Instance.new("HumanoidDescription")
+	d.HeadColor = Color3.fromRGB(245, 205, 48)
+	d.LeftArmColor = d.HeadColor
+	d.RightArmColor = d.HeadColor
+	d.TorsoColor = Color3.fromRGB(13, 105, 172)
+	d.LeftLegColor = Color3.fromRGB(164, 189, 71)
+	d.RightLegColor = d.LeftLegColor
+	return d
+end
+
 -- avatar real pelo UserId; qualquer erro = avatar padrão (o loop nunca para)
 local function carregarAvatar(userId: number?): (Model, HumanoidDescription?)
 	local desc
@@ -28,10 +40,10 @@ local function carregarAvatar(userId: number?): (Model, HumanoidDescription?)
 		local ok, d = pcall(Players.GetHumanoidDescriptionFromUserId, Players, userId)
 		if ok then desc = d end
 	end
-	local ok, rig = pcall(Players.CreateHumanoidModelFromDescription, Players, desc or Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+	local ok, rig = pcall(Players.CreateHumanoidModelFromDescription, Players, desc or descPadrao(), Enum.HumanoidRigType.R15)
 	if not ok then
 		warn("falhou criar rig:", rig)
-		rig = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+		rig = Players:CreateHumanoidModelFromDescription(descPadrao(), Enum.HumanoidRigType.R15)
 		desc = nil
 	end
 	return rig, desc
@@ -176,6 +188,9 @@ local fila: { Model } = {}
 
 local function avancarFila()
 	for i, rig in fila do
+		-- quem está mais atrás tem a plaquinha mais alta: os nomes viram uma escadinha e não se cobrem
+		local placa = rig:FindFirstChild("Plaquinha", true)
+		if placa then placa.StudsOffset = Vector3.new(0, 3.2 + (i - 1) * 2.4, 0) end
 		task.spawn(andar, rig, lugarDaFila(i))
 	end
 end

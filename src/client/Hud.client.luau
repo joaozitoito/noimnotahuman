@@ -54,7 +54,7 @@ local function painel(parent: Instance, pos: UDim2, size: UDim2): Frame
 	f.Position = pos
 	f.Size = size
 	f.BackgroundColor3 = FUNDO
-	f.BackgroundTransparency = 0.25
+	f.BackgroundTransparency = 0.08
 	f.BorderSizePixel = 0
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0.12, 0)
@@ -132,8 +132,12 @@ aroFoto.Parent = foto
 local fq = Instance.new("UIAspectRatioConstraint")
 fq.Parent = foto
 foto.Parent = ficha
-local nome = label(ficha, UDim2.fromScale(0.39, 0.56), UDim2.fromScale(0.58, 0.2), BRANCO, Enum.Font.GothamBlack)
-local classe = label(ficha, UDim2.fromScale(0.39, 0.77), UDim2.fromScale(0.58, 0.16), OURO, Enum.Font.GothamBlack)
+-- sem foto (avatar padrão): interrogação no lugar
+local semFoto = label(foto, UDim2.fromScale(0.2, 0.15), UDim2.fromScale(0.6, 0.7), BRANCO, Enum.Font.GothamBlack)
+semFoto.TextXAlignment = Enum.TextXAlignment.Center
+semFoto.Text = "?"
+local nome = label(ficha, UDim2.fromScale(0.44, 0.56), UDim2.fromScale(0.53, 0.2), BRANCO, Enum.Font.GothamBlack)
+local classe = label(ficha, UDim2.fromScale(0.44, 0.77), UDim2.fromScale(0.53, 0.16), OURO, Enum.Font.GothamBlack)
 
 -- grade de itens (coluna à direita do visitante, antes da faixa dos botões do TikTok)
 local grade = Instance.new("Frame")
@@ -278,6 +282,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		nome.Text = dados.roblox ~= "—" and ("@" .. dados.roblox) or dados.sujeito
 		classe.Text = ""
 		foto.Image = dados.userId and ("rbxthumb://type=AvatarHeadShot&id=" .. dados.userId .. "&w=150&h=150") or ""
+		semFoto.Visible = not dados.userId
 
 		-- itens pipocam um a um e o valor vai somando
 		local itens = dados.itens or {}
