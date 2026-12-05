@@ -75,35 +75,70 @@ local GRUPOS = {
 	chamada = { 26, 27 },
 	presente = { 28 },
 }
-local voz = Instance.new("Sound")
-voz.Name = "Porteiro"
-voz.SoundId = Config.NARRACAO_ID ~= 0 and ("rbxassetid://" .. Config.NARRACAO_ID) or ""
-voz.Volume = Config.NARRACAO_VOLUME
-voz.Parent = SoundService
+-- falas extras (audio/porteiro2.mp3): { momento, início, fim já com folga } em segundos
+local FALAS2 = {
+	{ "chegada", 0.03, 1.39 }, { "chegada", 2.43, 4.75 }, { "chegada", 5.57, 7.74 }, { "chegada", 8.37, 9.26 },
+	{ "chegada", 9.95, 12.19 }, { "itens", 13.04, 14.99 }, { "itens", 15.71, 17.71 }, { "itens", 18.47, 20.43 },
+	{ "itens", 21.19, 23.51 }, { "padrao", 24.15, 26.23 }, { "padrao", 26.59, 30.19 }, { "roleta", 30.48, 31.87 },
+	{ "roleta", 32.64, 34.66 }, { "roleta", 34.73, 36.1 }, { "roleta", 36.17, 38.65 }, { "humano", 39.33, 41.51 },
+	{ "humano", 41.77, 43.23 }, { "humano", 43.65, 45.19 }, { "humano", 45.36, 47.35 }, { "visitante", 47.59, 48.75 },
+	{ "visitante", 49.31, 50.99 }, { "visitante", 51.2, 52.91 }, { "visitante", 53.11, 54.55 }, { "fio", 54.72, 57.31 },
+	{ "fio", 57.51, 58.89 }, { "pergunta", 58.96, 60.97 }, { "apagao", 61.04, 62.51 }, { "maluca", 62.74, 65.07 },
+	{ "furafila", 65.28, 66.83 }, { "chamada", 66.95, 69.27 }, { "chamada", 69.43, 71.91 }, { "chamada", 72.08, 74.39 },
+	{ "presente", 74.46, 77.06 }, { "presente", 77.13, 79.86 },
+}
+local function novaVoz(id: number, nome: string): Sound?
+	if id == 0 then return nil end
+	local snd = Instance.new("Sound")
+	snd.Name = nome
+	snd.SoundId = "rbxassetid://" .. id
+	snd.Volume = Config.NARRACAO_VOLUME
+	snd.Parent = SoundService
+	return snd
+end
+-- banco por momento: { som, início, fim }; o 2º áudio (falas extras) entra quando tiver ID
+local banco: { [string]: { { any } } } = {}
+local voz1, voz2 = novaVoz(Config.NARRACAO_ID, "Porteiro"), novaVoz(Config.NARRACAO2_ID, "Porteiro2")
+for grupo, ns in GRUPOS do
+	banco[grupo] = {}
+	if voz1 then
+		for _, n in ns do table.insert(banco[grupo], { voz1, FALAS[n][1], FALAS[n][2] + 0.15 }) end
+	end
+end
+if voz2 then
+	for _, f in FALAS2 do table.insert(banco[f[1]], { voz2, f[2], f[3] }) end
+end
 -- respiro: depois de cada fala o porteiro fica quieto FALA_PAUSA s; momentos comuns só às vezes
 local CHANCE_FALA = {
-	chegada = 0.25, itens = 0.25, padrao = 0.5, roleta = 0.2, humano = 0.45, visitante = 0.45,
-	fio = 0.8, pergunta = 0.85, furafila = 0.85, apagao = 0.85, maluca = 0.85,
-} -- presente e chamada sempre
+	chegada = 0.5, itens = 0.5, padrao = 0.8, roleta = 0.45, humano = 0.75, visitante = 0.75,
+} -- eventos, fio, presente e chamada sempre
 local falaVez, ultimaFala, livreEm = 0, 0, 0
-local ultimaDoGrupo: { [string]: number } = {}
+local recentes: { [string]: { any } } = {} -- últimas falas de cada momento, pra não repetir
+local tocando: Sound? = nil
 local function falar(grupo: string)
-	if voz.SoundId == "" then return end
-	local g = GRUPOS[grupo]
-	if not g or os.clock() < livreEm then return end
+	local g = banco[grupo]
+	if not g or #g == 0 or os.clock() < livreEm then return end
 	if rng:NextNumber() > (CHANCE_FALA[grupo] or 1) then return end
-	local n
-	repeat n = g[rng:NextInteger(1, #g)] until #g == 1 or n ~= ultimaDoGrupo[grupo] -- não repete a mesma seguida
-	ultimaDoGrupo[grupo] = n
-	local f = FALAS[n]
+	local rec = recentes[grupo] or {}
+	recentes[grupo] = rec
+	local livres = {}
+	for _, f in g do
+		if not table.find(rec, f) then table.insert(livres, f) end
+	end
+	local f = livres[rng:NextInteger(1, #livres)]
+	table.insert(rec, f)
+	if #rec > math.floor(#g / 2) then table.remove(rec, 1) end -- evita repetir as últimas metade das falas do momento
+	local snd, ini, fim = f[1], f[2], f[3]
+	if tocando and tocando ~= snd then tocando:Stop() end
+	tocando = snd
 	falaVez += 1
 	local vez = falaVez
 	ultimaFala = os.clock()
-	livreEm = ultimaFala + (f[2] - f[1]) + Config.FALA_PAUSA
-	voz.TimePosition = math.max(f[1] - 0.05, 0)
-	voz:Play()
-	task.delay(f[2] - f[1] + 0.15, function()
-		if falaVez == vez then voz:Stop() end
+	livreEm = ultimaFala + (fim - ini) + Config.FALA_PAUSA
+	snd.TimePosition = math.max(ini - 0.05, 0)
+	snd:Play()
+	task.delay(fim - ini + 0.05, function()
+		if falaVez == vez then snd:Stop() end
 	end)
 end
 
