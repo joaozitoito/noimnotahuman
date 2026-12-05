@@ -75,48 +75,9 @@ local function plaquinha(rig: Model, texto: string)
 end
 
 -- balãozinho de fala branco em cima da cabeça, some sozinho
-local TweenService = game:GetService("TweenService")
+-- balão de fala: o cliente desenha na tela (preso dentro da área 9:16 em qualquer plano de câmera)
 local function balao(rig: Model, texto: string, dur: number)
-	local cabeca = rig and rig:FindFirstChild("Head")
-	if not cabeca then return end
-	local velho = cabeca:FindFirstChild("Balao")
-	if velho then velho:Destroy() end
-	local b = Instance.new("BillboardGui")
-	b.Name = "Balao"
-	b.Size = UDim2.fromScale(4.5, 1.4)
-	b.StudsOffset = Vector3.new(2.3, 1.4, 0) -- do lado da cabeça e dentro da tela 9:16 mesmo com zoom
-	b.LightInfluence = 0
-	b.AlwaysOnTop = false -- com true o Roblox não desenhou o balão por cima do efeito de visão noturna
-	local f = Instance.new("TextLabel")
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Position = UDim2.fromScale(0.5, 0.5)
-	f.Size = UDim2.fromScale(1, 1)
-	f.AutomaticSize = Enum.AutomaticSize.None
-	f.BackgroundColor3 = Color3.new(1, 1, 1)
-	f.TextColor3 = Color3.new(0, 0, 0)
-	f.Font = Enum.Font.GothamBlack
-	f.TextScaled = true
-	f.Text = texto
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.4, 0)
-	c.Parent = f
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.06, 0)
-	pad.PaddingRight = UDim.new(0.06, 0)
-	pad.PaddingTop = UDim.new(0.12, 0)
-	pad.PaddingBottom = UDim.new(0.12, 0)
-	pad.Parent = f
-	local borda = Instance.new("UIStroke")
-	borda.Thickness = 3
-	borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	borda.Parent = f
-	local esc = Instance.new("UIScale")
-	esc.Scale = 0
-	esc.Parent = f
-	f.Parent = b
-	b.Parent = cabeca
-	TweenService:Create(esc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	Debris:AddItem(b, dur)
+	Fx:FireAllClients("balao", { rig = rig, texto = texto, dur = dur })
 end
 
 local function sortear(lista: { any }): any

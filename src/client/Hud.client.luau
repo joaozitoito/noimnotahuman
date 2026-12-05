@@ -219,7 +219,7 @@ ponteiro.Parent = roleta
 local aviso = label(area, UDim2.fromScale(0.05, 0.735), UDim2.fromScale(0.83, 0.04), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
 aviso.TextXAlignment = Enum.TextXAlignment.Center
 
-local carimbo = label(area, UDim2.fromScale(0.04, 0.58), UDim2.fromScale(0.85, 0.1), VERDE, Enum.Font.GothamBlack)
+local carimbo = label(area, UDim2.fromScale(0.04, 0.78), UDim2.fromScale(0.85, 0.1), VERDE, Enum.Font.GothamBlack) -- abaixo da roleta: não cobre o avatar
 local contorno = Instance.new("UIStroke")
 contorno.Thickness = 5
 contorno.Parent = carimbo
@@ -230,6 +230,63 @@ carimbo.Visible = false
 local escala = escalaDe(carimbo)
 
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+-- balão de fala na tela: segue a cabeça, mas nunca sai da área 9:16 (nem encosta nos botões do TikTok à direita)
+local BALAO_L, BALAO_A = 0.5, 0.075
+local baloes: { [Model]: { f: TextLabel, ate: number } } = {}
+local function balao(rig: Model, texto: string, dur: number)
+	if baloes[rig] then baloes[rig].f:Destroy() end
+	local f = label(area, UDim2.new(), UDim2.fromScale(BALAO_L, BALAO_A), Color3.new(0, 0, 0), Enum.Font.GothamBlack)
+	f.AnchorPoint = Vector2.new(0, 1)
+	f.BackgroundTransparency = 0
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	f.TextStrokeTransparency = 1
+	f.TextXAlignment = Enum.TextXAlignment.Center
+	f.ZIndex = 8
+	f.Visible = false
+	f.Text = texto
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.4, 0)
+	c.Parent = f
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.06, 0)
+	pad.PaddingRight = UDim.new(0.06, 0)
+	pad.PaddingTop = UDim.new(0.12, 0)
+	pad.PaddingBottom = UDim.new(0.12, 0)
+	pad.Parent = f
+	local borda = Instance.new("UIStroke")
+	borda.Thickness = 3
+	borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	borda.Parent = f
+	local e = escalaDe(f)
+	e.Scale = 0
+	tween(e, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	baloes[rig] = { f = f, ate = os.clock() + dur }
+end
+
+RunService.RenderStepped:Connect(function()
+	local camera = workspace.CurrentCamera
+	local origem, tam = area.AbsolutePosition, area.AbsoluteSize
+	if tam.X == 0 then return end
+	for rig, b in baloes do
+		local cabeca = rig.Parent and rig:FindFirstChild("Head") :: BasePart?
+		if os.clock() > b.ate or not cabeca then
+			b.f:Destroy()
+			baloes[rig] = nil
+			continue
+		end
+		local p = camera:WorldToViewportPoint(cabeca.Position + Vector3.new(0, 1, 0))
+		if p.Z < 0 then
+			b.f.Visible = false -- atrás da câmera
+			continue
+		end
+		-- do lado direito da cabeça, preso dentro da área (de 3% a 88% na largura, abaixo do REC no alto)
+		local x = math.clamp((p.X - origem.X) / tam.X + 0.04, 0.03, 0.88 - BALAO_L)
+		local y = math.clamp((p.Y - origem.Y) / tam.Y, 0.03 + BALAO_A, 0.97)
+		b.f.Position = UDim2.fromScale(x, y)
+		b.f.Visible = true
+	end
+end)
 
 local function formatar(n: number): string
 	local s = tostring(math.floor(n))
@@ -262,6 +319,10 @@ end
 local giro = 0 -- cancela animações antigas quando chega um evento novo
 
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
+	if tipo == "balao" then
+		if dados.rig then balao(dados.rig, dados.texto, dados.dur) end
+		return
+	end
 	if tipo == "scan" then
 		giro += 1
 		esconderTudo()
