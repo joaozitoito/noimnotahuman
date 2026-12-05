@@ -231,33 +231,40 @@ local escala = escalaDe(carimbo)
 
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
--- balão de fala na tela: segue a cabeça, mas nunca sai da área 9:16 (nem encosta nos botões do TikTok à direita)
-local BALAO_L, BALAO_A = 0.5, 0.075
+-- balão de fala na tela: pequeno, em cima da cabeça, e nunca sai da área 9:16
+-- (nem encosta nos botões do TikTok à direita)
 local baloes: { [Model]: { f: TextLabel, ate: number } } = {}
 local function balao(rig: Model, texto: string, dur: number)
 	if baloes[rig] then baloes[rig].f:Destroy() end
-	local f = label(area, UDim2.new(), UDim2.fromScale(BALAO_L, BALAO_A), Color3.new(0, 0, 0), Enum.Font.GothamBlack)
-	f.AnchorPoint = Vector2.new(0, 1)
-	f.BackgroundTransparency = 0
+	local f = Instance.new("TextLabel")
+	f.AnchorPoint = Vector2.new(0.5, 1)
+	f.AutomaticSize = Enum.AutomaticSize.XY
+	f.Size = UDim2.new()
 	f.BackgroundColor3 = Color3.new(1, 1, 1)
-	f.TextStrokeTransparency = 1
-	f.TextXAlignment = Enum.TextXAlignment.Center
+	f.TextColor3 = Color3.new(0, 0, 0)
+	f.Font = Enum.Font.GothamBlack
+	f.TextSize = math.max(area.AbsoluteSize.Y * 0.022, 12)
+	f.TextWrapped = true
 	f.ZIndex = 8
 	f.Visible = false
 	f.Text = texto
+	local max = Instance.new("UISizeConstraint") -- fala comprida quebra em 2 linhas em vez de esticar
+	max.MaxSize = Vector2.new(area.AbsoluteSize.X * 0.42, math.huge)
+	max.Parent = f
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.4, 0)
+	c.CornerRadius = UDim.new(0.45, 0)
 	c.Parent = f
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.06, 0)
-	pad.PaddingRight = UDim.new(0.06, 0)
-	pad.PaddingTop = UDim.new(0.12, 0)
-	pad.PaddingBottom = UDim.new(0.12, 0)
+	pad.PaddingLeft = UDim.new(0, f.TextSize * 0.6)
+	pad.PaddingRight = UDim.new(0, f.TextSize * 0.6)
+	pad.PaddingTop = UDim.new(0, f.TextSize * 0.3)
+	pad.PaddingBottom = UDim.new(0, f.TextSize * 0.3)
 	pad.Parent = f
 	local borda = Instance.new("UIStroke")
-	borda.Thickness = 3
+	borda.Thickness = 2
 	borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	borda.Parent = f
+	f.Parent = area
 	local e = escalaDe(f)
 	e.Scale = 0
 	tween(e, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -275,14 +282,16 @@ RunService.RenderStepped:Connect(function()
 			baloes[rig] = nil
 			continue
 		end
-		local p = camera:WorldToViewportPoint(cabeca.Position + Vector3.new(0, 1, 0))
+		-- ponto logo acima do topo da cabeça
+		local p = camera:WorldToViewportPoint(cabeca.Position + Vector3.new(0, cabeca.Size.Y * 0.5 + 0.6, 0))
 		if p.Z < 0 then
 			b.f.Visible = false -- atrás da câmera
 			continue
 		end
-		-- do lado direito da cabeça, preso dentro da área (de 3% a 88% na largura, abaixo do REC no alto)
-		local x = math.clamp((p.X - origem.X) / tam.X + 0.04, 0.03, 0.88 - BALAO_L)
-		local y = math.clamp((p.Y - origem.Y) / tam.Y, 0.03 + BALAO_A, 0.97)
+		local meia = b.f.AbsoluteSize.X / 2 / tam.X
+		local alto = b.f.AbsoluteSize.Y / tam.Y
+		local x = math.clamp((p.X - origem.X) / tam.X, 0.03 + meia, 0.88 - meia)
+		local y = math.clamp((p.Y - origem.Y) / tam.Y, 0.03 + alto, 0.97)
 		b.f.Position = UDim2.fromScale(x, y)
 		b.f.Visible = true
 	end
