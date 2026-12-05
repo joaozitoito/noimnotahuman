@@ -10,3 +10,6 @@ sourcemap.json
 # ponte
 bridge/node_modules/
 bridge/.env
+bridge/cloudflared.exe
+bridge/*.log
+bridge/studio-ponte.txt
