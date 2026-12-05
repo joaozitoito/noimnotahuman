@@ -21,6 +21,11 @@ pasta.Parent = workspace
 
 local rng = Random.new()
 
+-- visitantes atravessam uns aos outros: quem fura a fila passa pela trilha sem trombar
+local PhysicsService = game:GetService("PhysicsService")
+PhysicsService:RegisterCollisionGroup("Visitantes")
+PhysicsService:CollisionGroupSetCollidable("Visitantes", "Visitantes", false)
+
 -- avatar padrão: HumanoidDescription vazio vem todo preto, então usa as cores clássicas do Roblox
 local function descPadrao(): HumanoidDescription
 	local d = Instance.new("HumanoidDescription")
@@ -123,16 +128,23 @@ local function lugarDaFila(i: number): Vector3
 	return Vector3.new(lado, 3, Config.FILA_INICIO_Z - (i - 1) * Config.FILA_ESPACO)
 end
 
--- anda até o ponto e espera chegar (ou desistir depois de um tempo)
+-- anda até o ponto e espera chegar. MoveTo desiste sozinho depois de 8s, então repete o pedido
+-- até chegar; se outro andar() mandar o rig pra outro lugar (fila reordenou), este para.
+local destino: { [Model]: Vector3 } = {}
 local function andar(rig: Model, alvo: Vector3)
 	local hum = rig:FindFirstChildOfClass("Humanoid")
 	if not hum then return end
-	hum:MoveTo(alvo)
-	local chegou = false
-	local con = hum.MoveToFinished:Connect(function() chegou = true end)
-	local limite = os.clock() + 8
-	while not chegou and os.clock() < limite do task.wait(0.1) end
-	con:Disconnect()
+	destino[rig] = alvo
+	local limite = os.clock() + 20
+	while rig.Parent and destino[rig] == alvo and os.clock() < limite do
+		local raiz = rig.PrimaryPart
+		if not raiz then break end
+		local d = raiz.Position - alvo
+		if Vector2.new(d.X, d.Z).Magnitude < 1.5 then break end
+		hum:MoveTo(alvo)
+		task.wait(0.25)
+	end
+	if destino[rig] == alvo then destino[rig] = nil end
 end
 
 local function virarPara(rig: Model, alvo: Vector3)
@@ -171,6 +183,80 @@ local function filtrar(texto: string): string
 	return ok and r or "########"
 end
 
+-- o Animate do rig é LocalScript e não roda num NPC do servidor: sem isso ele desliza parado.
+-- Aqui faz o básico dele no servidor (parado / andar+correr misturados / pulo / queda),
+-- com as animações do próprio avatar (pacote de animação dele, se tiver).
+local function locomover(rig: Model, hum: Humanoid)
+	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+	local animate = rig:FindFirstChild("Animate")
+	local function carregar(nome: string, prio: Enum.AnimationPriority): AnimationTrack?
+		local v = animate and animate:FindFirstChild(nome)
+		local a = v and v:FindFirstChildOfClass("Animation")
+		if not a then return nil end
+		local ok, t = pcall(animator.LoadAnimation, animator, a)
+		if not ok then return nil end
+		t.Priority = prio
+		return t
+	end
+	local parado = carregar("idle", Enum.AnimationPriority.Idle)
+	local anda = carregar("walk", Enum.AnimationPriority.Movement)
+	local corre = carregar("run", Enum.AnimationPriority.Movement)
+	local pulo = carregar("jump", Enum.AnimationPriority.Movement)
+	local queda = carregar("fall", Enum.AnimationPriority.Movement)
+
+	-- mesma conta do Animate R15: velocidade normalizada -> peso andar/correr e ritmo.
+	-- shortcut: lê a velocidade num loop (o evento Running não é confiável em NPC do servidor)
+	task.spawn(function()
+		local andava = false
+		while not rig.Parent do task.wait(0.1) end -- tocar antes de entrar no workspace não replica
+		if parado then parado.Looped = true parado:Play() end
+		while rig.Parent do
+			local raiz = rig.PrimaryPart
+			local vel = raiz and raiz.AssemblyLinearVelocity or Vector3.zero
+			local v = Vector3.new(vel.X, 0, vel.Z).Magnitude
+			local estado = hum:GetState()
+			if estado ~= Enum.HumanoidStateType.Running and estado ~= Enum.HumanoidStateType.RunningNoPhysics then v = 0 end
+			if v < 0.75 then
+				if andava then
+					if anda then anda:Stop(0.2) end
+					if corre then corre:Stop(0.2) end
+					andava = false
+				end
+			else
+				local r = v * 1.25 / 16
+				local pesoAnda, ritmo
+				if r <= 0.5 then
+					pesoAnda, ritmo = 1, r / 0.5
+				elseif r < 1 then
+					pesoAnda, ritmo = (1 - r) / 0.5, 1
+				else
+					pesoAnda, ritmo = 0, r
+				end
+				for _, par in { { anda, pesoAnda }, { corre, 1 - pesoAnda } } do
+					local t = par[1]
+					if t then
+						if not t.IsPlaying then t:Play(0.2) end
+						t:AdjustWeight(math.max(par[2], 0.001), 0.2)
+						t:AdjustSpeed(ritmo)
+					end
+				end
+				andava = true
+			end
+			task.wait(0.1)
+		end
+	end)
+	hum.StateChanged:Connect(function(_, novo)
+		if novo == Enum.HumanoidStateType.Jumping then
+			if pulo then pulo:Play(0.1) end
+		elseif novo == Enum.HumanoidStateType.Freefall then
+			if queda then queda:Play(0.2) end
+		elseif novo == Enum.HumanoidStateType.Landed or novo == Enum.HumanoidStateType.Running then
+			if pulo then pulo:Stop(0.1) end
+			if queda then queda:Stop(0.1) end
+		end
+	end)
+end
+
 -- laudo de cada visitante, calculado enquanto ele espera na fila (GetProductInfo demora)
 local laudos: { [Model]: any } = {}
 local entradas: { [Model]: Queue.Entrada } = {} -- quem veio da live (andarilho não tem)
@@ -203,6 +289,10 @@ local function novoVisitante(entrada: Queue.Entrada?): Model
 	local hum = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.WalkSpeed = Config.VELOCIDADE
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	for _, p in rig:GetDescendants() do
+		if p:IsA("BasePart") then p.CollisionGroup = "Visitantes" end
+	end
+	locomover(rig, hum)
 	rig:PivotTo(CFrame.lookAt(Vector3.new(0, 4, Config.SURGE_Z), Config.MARCA))
 	rig.Parent = pasta
 	rig.PrimaryPart:SetNetworkOwner(nil)
@@ -228,6 +318,7 @@ local function animar(rig: Model, id: string, dur: number?)
 	a.AnimationId = id
 	local ok, track = pcall(animator.LoadAnimation, animator, a)
 	if ok then
+		track.Priority = Enum.AnimationPriority.Action -- por cima do andar/parado
 		track:Play(0.15)
 		if dur then task.delay(dur, function() track:Stop(0.2) end) end
 	end
@@ -243,12 +334,6 @@ local function avancarFila()
 		if placa then placa.StudsOffset = Vector3.new(0, 3.2 + (i - 1) * 2.4, 0) end
 		task.spawn(andar, rig, lugarDaFila(i))
 	end
-end
-
-local function descartar(rig: Model)
-	laudos[rig] = nil
-	entradas[rig] = nil
-	rig:Destroy()
 end
 
 -- a trilha mostra os 4 próximos: gente da live tem preferência sobre andarilho, VIP vai pra frente
@@ -286,7 +371,14 @@ local function sincronizarFila()
 				sai = sai or #fila
 				local r = table.remove(fila, sai)
 				if entradas[r] then Queue.devolver(entradas[r]) end
-				descartar(r)
+				-- não some do nada: volta andando pro fundo da trilha e só então sai
+				laudos[r], entradas[r] = nil, nil
+				local placa = r:FindFirstChild("Plaquinha", true)
+				if placa then placa.Enabled = false end
+				task.spawn(function()
+					andar(r, Vector3.new(0, 3, Config.SURGE_Z))
+					r:Destroy()
+				end)
 			end
 		elseif not prox and #fila < Config.FILA_VISIVEL then
 			table.insert(fila, novoVisitante(nil))
