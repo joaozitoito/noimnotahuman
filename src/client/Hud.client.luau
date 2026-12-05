@@ -14,6 +14,41 @@ local OURO = Color3.fromRGB(255, 205, 60)
 local FUNDO = Color3.fromRGB(10, 14, 20)
 local rng = Random.new()
 
+-- efeitos sonoros (biblioteca grátis do Roblox: Pro Sound Effects / APM)
+local SoundService = game:GetService("SoundService")
+local SONS = {
+	item = { "rbxassetid://9114213410", 0.5 },
+	tique = { "rbxassetid://9126016225", 0.35 },
+	carimbo = { "rbxassetid://9114026047", 1 },
+	humano = { "rbxassetid://1841800152", 0.6 },
+	visitante = { "rbxassetid://85047859986879", 0.6 },
+	voo = { "rbxassetid://9126229255", 0.8 },
+	apagao = { "rbxassetid://9117869243", 0.9 },
+	fio = { "rbxassetid://9125648149", 0.7 },
+}
+local sons: { [string]: Sound } = {}
+for nome, d in SONS do
+	local snd = Instance.new("Sound")
+	snd.Name = "Sfx_" .. nome
+	snd.SoundId = d[1]
+	snd.Volume = d[2]
+	snd.Parent = SoundService
+	sons[nome] = snd
+end
+local function tocar(nome: string, tom: number?)
+	local snd = sons[nome]
+	if not snd then return end
+	if tom then
+		local c = snd:Clone() -- tom diferente sem cortar o que já está tocando
+		c.PlaybackSpeed = tom
+		c.Parent = SoundService
+		c:Play()
+		c.Ended:Once(function() c:Destroy() end)
+	else
+		SoundService:PlayLocalSound(snd)
+	end
+end
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "Hud"
 gui.IgnoreGuiInset = true
@@ -593,6 +628,7 @@ local function mostrarEvento(dados)
 		if faixaVez == vez then faixa.Visible = false end
 	end)
 	if dados.apagao then
+		tocar("apagao")
 		-- pisca, apaga de vez e volta
 		task.spawn(function()
 			for _, tr in { 0, 0.6, 0, 0.4, 0 } do
@@ -672,6 +708,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 			t.preco.TextColor3 = item.preco > 0 and OURO or Color3.fromRGB(150, 150, 150)
 			t.frame.Visible = true
 			pop(t.escala, 0, 0.25)
+			tocar("item", 0.9 + i * 0.06) -- cada item um pouco mais agudo
 			soma += item.preco
 			tween(contador, passo * 0.9, { Value = soma })
 			pop(valorEscala, 1.25, 0.2)
@@ -723,6 +760,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 				fatia = f
 				ponteiro.Rotation = rng:NextNumber(-25, -12)
 				tween(ponteiro, 0.12, { Rotation = 0 })
+				tocar("tique")
 				for i, l in lampadas do l.BackgroundColor3 = (i + f) % 2 == 0 and OURO or BRANCO end
 			end
 			if t >= 1 then break end
@@ -730,6 +768,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		end
 		if giro == meu and dados.quase then
 			aviso.Text = "POR UM FIO!"
+			tocar("fio")
 			pop(escalaDe(aviso), 1.6, 0.3)
 		end
 	elseif tipo == "veredito" then
@@ -738,6 +777,9 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		carimbo.TextColor3 = dados.aprovado and VERDE or VERMELHO
 		carimbo.Rotation = dados.aprovado and -4 or 8
 		carimbo.Visible = true
+		tocar("carimbo")
+		tocar(dados.aprovado and "humano" or "visitante")
+		if not dados.aprovado then task.delay(Config.FREEZE, tocar, "voo") end
 		pop(escala, 3, 0.35)
 		-- roda: aro e miolo na cor do resultado, pulo e raios girando atrás
 		local cor = dados.aprovado and VERDE or VERMELHO
