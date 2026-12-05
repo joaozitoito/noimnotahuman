@@ -315,7 +315,7 @@ local function avancarFila()
 	end
 end
 
--- a trilha mostra os 4 próximos: gente da live tem preferência sobre andarilho, VIP vai pra frente
+-- a trilha mostra os 4 próximos: andarilho (amigo da friendlist) só tapa buraco; quem comenta passa sempre na frente dele
 local sincronizando = false
 local function sincronizarFila()
 	if sincronizando then return end
@@ -330,11 +330,9 @@ local function sincronizarFila()
 		if prox and (#fila < Config.FILA_VISIVEL or temAndarilho or (prox.vip and temNormal)) then
 			local e = Queue.proximo() :: Queue.Entrada
 			local rig = novoVisitante(e)
-			local pos = #fila + 1
-			if e.vip then
-				pos = 1
-				while fila[pos] and entradas[fila[pos]] and entradas[fila[pos]].vip do pos += 1 end
-			end
+			-- VIP vai depois dos outros VIPs; normal vai depois da gente da live, sempre na frente de andarilho
+			local pos = 1
+			while fila[pos] and entradas[fila[pos]] and (entradas[fila[pos]].vip or not e.vip) do pos += 1 end
 			table.insert(fila, pos, rig)
 			-- passou de 4: sai o último andarilho; se não tiver, o último normal volta pra fila de espera
 			while #fila > Config.FILA_VISIVEL do
