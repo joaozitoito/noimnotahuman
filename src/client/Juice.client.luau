@@ -256,6 +256,36 @@ local function dourado(rig: Model)
 	end
 end
 
+-- "plim!" de desenho animado: estrelinha piscando no céu onde o reprovado sumiu
+local function estrelinha()
+	local e = Instance.new("Frame")
+	e.AnchorPoint = Vector2.new(0.5, 0.5)
+	e.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	e.Size = UDim2.fromScale(0.07, 0.07)
+	e.Position = UDim2.fromScale(ax(rng:NextNumber(0.25, 0.75)), rng:NextNumber(0.06, 0.14))
+	e.BackgroundTransparency = 1
+	for i = 0, 1 do
+		local barra = Instance.new("Frame")
+		barra.AnchorPoint = Vector2.new(0.5, 0.5)
+		barra.Position = UDim2.fromScale(0.5, 0.5)
+		barra.Size = i == 0 and UDim2.fromScale(1, 0.16) or UDim2.fromScale(0.16, 1)
+		barra.BackgroundColor3 = Color3.fromRGB(255, 255, 220)
+		barra.BorderSizePixel = 0
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = barra
+		barra.Parent = e
+	end
+	local esc = Instance.new("UIScale")
+	esc.Scale = 0
+	esc.Parent = e
+	e.Parent = gui
+	tween(esc, 0.15, { Scale = 1.3 }, Enum.EasingStyle.Back)
+	tween(e, 0.6, { Rotation = 180 })
+	task.delay(0.35, function() tween(esc, 0.25, { Scale = 0 }) end)
+	task.delay(0.7, e.Destroy, e)
+end
+
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 	if tipo == "scan" then
 		task.spawn(scan, dados.rig)
@@ -285,6 +315,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 			zoom(30, 0.08)
 			task.wait(0.3)
 			zoom(0, 0.5, Enum.EasingStyle.Back)
+			task.delay(1.1, estrelinha)
 		end
 		task.wait(Config.TEMPO_VEREDITO)
 		limparEfeitos()

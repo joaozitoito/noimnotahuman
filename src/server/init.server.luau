@@ -69,6 +69,55 @@ local function plaquinha(rig: Model, texto: string)
 	b.Parent = rig:FindFirstChild("Head")
 end
 
+-- balãozinho de fala branco em cima da cabeça, some sozinho
+local TweenService = game:GetService("TweenService")
+local function balao(rig: Model, texto: string, dur: number)
+	local cabeca = rig and rig:FindFirstChild("Head")
+	if not cabeca then return end
+	local velho = cabeca:FindFirstChild("Balao")
+	if velho then velho:Destroy() end
+	local b = Instance.new("BillboardGui")
+	b.Name = "Balao"
+	b.Size = UDim2.fromScale(4.5, 1.4)
+	b.StudsOffset = Vector3.new(2.3, 1.4, 0) -- do lado da cabeça e dentro da tela 9:16 mesmo com zoom
+	b.LightInfluence = 0
+	b.AlwaysOnTop = false -- com true o Roblox não desenhou o balão por cima do efeito de visão noturna
+	local f = Instance.new("TextLabel")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromScale(0.5, 0.5)
+	f.Size = UDim2.fromScale(1, 1)
+	f.AutomaticSize = Enum.AutomaticSize.None
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	f.TextColor3 = Color3.new(0, 0, 0)
+	f.Font = Enum.Font.GothamBlack
+	f.TextScaled = true
+	f.Text = texto
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.4, 0)
+	c.Parent = f
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.06, 0)
+	pad.PaddingRight = UDim.new(0.06, 0)
+	pad.PaddingTop = UDim.new(0.12, 0)
+	pad.PaddingBottom = UDim.new(0.12, 0)
+	pad.Parent = f
+	local borda = Instance.new("UIStroke")
+	borda.Thickness = 3
+	borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	borda.Parent = f
+	local esc = Instance.new("UIScale")
+	esc.Scale = 0
+	esc.Parent = f
+	f.Parent = b
+	b.Parent = cabeca
+	TweenService:Create(esc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	Debris:AddItem(b, dur)
+end
+
+local function sortear(lista: { any }): any
+	return lista[rng:NextInteger(1, #lista)]
+end
+
 local function lugarDaFila(i: number): Vector3
 	local lado = (i % 2 == 0) and 1.5 or -1.5 -- zigue-zague pra fila aparecer atrás de quem está na Marca
 	return Vector3.new(lado, 3, Config.FILA_INICIO_Z - (i - 1) * Config.FILA_ESPACO)
@@ -165,7 +214,8 @@ local function arremessar(rig: Model)
 	RagdollPhysics.Setup(rig).SetActive(true)
 	local f = Config.FORCA_VOO
 	rig.PrimaryPart.AssemblyLinearVelocity = Vector3.new(f.X * (rng:NextNumber() < 0.5 and -1 or 1), f.Y, f.Z)
-	rig.PrimaryPart.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-10, 10), rng:NextNumber(-10, 10), rng:NextNumber(-10, 10))
+	-- gira feito hélice (goofy)
+	rig.PrimaryPart.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-30, 30), rng:NextNumber(-20, 20), rng:NextNumber(-30, 30))
 	Debris:AddItem(rig, Config.SUMIR_DEPOIS)
 end
 
@@ -257,6 +307,19 @@ Bridge.iniciar(function(e)
 	end
 end)
 
+-- quem espera na fila não fica parado: de vez em quando alguém acena, aponta, ri ou dança
+local ZOEIRA = { Config.ANIM_TCHAU, Config.ANIM_APONTAR, Config.ANIM_RIR, Config.ANIM_DANCAS[1] }
+task.spawn(function()
+	while true do
+		task.wait(rng:NextNumber(Config.ZOEIRA_FILA[1], Config.ZOEIRA_FILA[2]))
+		local r = fila[rng:NextInteger(1, math.max(#fila, 1))]
+		local hum = r and r.Parent and r:FindFirstChildOfClass("Humanoid")
+		if hum and hum.MoveDirection.Magnitude < 0.1 then
+			animar(r, sortear(ZOEIRA), 2)
+		end
+	end
+end)
+
 -- quem comenta aparece logo na trilha, sem esperar o ciclo
 task.spawn(function()
 	while true do
@@ -277,6 +340,15 @@ while true do
 	if rig and rig.Parent and rig.PrimaryPart then
 		andar(rig, Config.MARCA)
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
+		local hum = rig:FindFirstChildOfClass("Humanoid")
+		balao(rig, sortear(Config.FALAS_CHEGADA), Config.TEMPO_SCAN + 1.6)
+		if hum then
+			-- pulinho de chegada; o scan só começa depois que ele cai (a plataforma usa a altura do pé)
+			hum.Jump = true
+			task.wait(0.15)
+			local ate = os.clock() + 1
+			while hum.FloorMaterial == Enum.Material.Air and os.clock() < ate do task.wait(0.05) end
+		end
 
 		-- na janela o nome já está na ficha do HUD: some a plaquinha
 		local placa = rig:FindFirstChild("Plaquinha", true)
@@ -292,7 +364,8 @@ while true do
 		local aprovado = laudo.aprovado
 
 		Fx:FireAllClients("laudo", laudo)
-		animar(rig, Config.ANIM_OLHAR, Config.TEMPO_INSPECAO) -- olha em volta enquanto é inspecionado
+		-- enquanto é inspecionado: olha em volta (mais comum), acena, aponta ou ri de nervoso
+		animar(rig, sortear({ Config.ANIM_OLHAR, Config.ANIM_OLHAR, Config.ANIM_TCHAU, Config.ANIM_APONTAR, Config.ANIM_RIR }), Config.TEMPO_INSPECAO)
 		task.wait(Config.TEMPO_INSPECAO)
 
 		-- roleta: zona HUMANO = [0, chance]; o ponteiro para no resultado já decidido
@@ -315,13 +388,26 @@ while true do
 		print(aprovado and "HUMANO" or "VISITANTE", laudo.roblox, laudo.preco, laudo.classe, math.floor(c * 100) .. "%")
 
 		if aprovado then
+			balao(rig, sortear(Config.FALAS_APROVADO), Config.TEMPO_VEREDITO)
 			task.spawn(function()
-				animar(rig, ouro and Config.ANIM_DANCA or Config.ANIM_COMEMORAR, Config.TEMPO_VEREDITO) -- dança só no dourado
+				-- dourado: a dança clássica; comum: comemora ou dança boba
+				animar(rig, ouro and Config.ANIM_DANCA or sortear({ Config.ANIM_COMEMORAR, Config.ANIM_DANCAS[1], Config.ANIM_DANCAS[2] }), Config.TEMPO_VEREDITO)
 				task.wait(Config.TEMPO_VEREDITO)
+				-- sai pulando feito criança
+				local h = rig:FindFirstChildOfClass("Humanoid")
+				task.spawn(function()
+					while h and h.Parent do
+						h.Jump = true
+						task.wait(0.35)
+					end
+				end)
 				andar(rig, Config.PORTA)
 				rig:Destroy()
 			end)
 		else
+			balao(rig, sortear(Config.FALAS_REPROVADO), Config.SUMIR_DEPOIS)
+			-- o próximo da fila ri da cara dele
+			if fila[1] then animar(fila[1], Config.ANIM_RIR, 2) end
 			task.wait(Config.FREEZE) -- freeze frame: segura um instante antes do impulso
 			arremessar(rig)
 		end

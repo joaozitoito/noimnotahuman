@@ -6,7 +6,7 @@ return {
 	FILA_ESPACO = 7, -- distância entre os lugares
 	FILA_VISIVEL = 4, -- quantos ficam parados na trilha (pré-carregados)
 	SURGE_Z = -110, -- de onde os novos vêm andando, lá no fundo
-	PORTA = Vector3.new(16, 3, -4), -- pra onde o aprovado anda (sai de cena à direita)
+	PORTA = Vector3.new(18, 3, -13), -- pra onde o aprovado anda (sai de cena à direita)
 
 	-- tempos do ciclo (segundos), seção 3 do documento
 	VELOCIDADE = 11,
@@ -25,6 +25,16 @@ return {
 	ANIM_OLHAR = "rbxassetid://507766666", -- idle olhando em volta
 	ANIM_COMEMORAR = "rbxassetid://507770677", -- cheer
 	ANIM_DANCA = "rbxassetid://507771019", -- /e dance (aprovado dança no meio da chuva de dinheiro)
+	ANIM_TCHAU = "rbxassetid://507770239",
+	ANIM_APONTAR = "rbxassetid://507770453",
+	ANIM_RIR = "rbxassetid://507770818",
+	ANIM_DANCAS = { "rbxassetid://507776043", "rbxassetid://507777268" }, -- /e dance2, dance3 (aprovado comum)
+
+	-- falas bobas no balãozinho (GDD: jogo pra assistir rindo)
+	FALAS_CHEGADA = { "oi sou humano 100%", "abre aí rapidinho", "eu juro que sou gente", "tem wifi?", "vim pela pizza", "não sou um robô", "boa noite humano", "pode confiar", "só quero um copo d'água", "eu moro aqui do lado" },
+	FALAS_APROVADO = { "UHUUL", "EU SABIA", "sou humano mesmo kkk", "mamãe olha eu", "GG" },
+	FALAS_REPROVADO = { "NÃÃÃO", "AAAAAAA", "MAS EU SOU HUMANO", "isso é golpe", "me solta", "mamãeee" },
+	ZOEIRA_FILA = { 2, 5 }, -- a cada tantos segundos alguém da fila faz uma graça
 
 	-- veredito (seção 5): faixa de preço -> classificação e chance base de ser humano
 	FAIXAS_PRECO = {

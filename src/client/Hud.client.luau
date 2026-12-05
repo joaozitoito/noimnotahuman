@@ -343,6 +343,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 			aviso.Text = "POR UM FIO!"
 		end
 	elseif tipo == "veredito" then
+		for _, t in tiles do t.frame.Visible = false end -- abre espaço pro balãozinho de fala
 		carimbo.Text = dados.aprovado and "HUMANO" or "VISITANTE"
 		carimbo.TextColor3 = dados.aprovado and VERDE or VERMELHO
 		carimbo.Rotation = dados.aprovado and -4 or 8
