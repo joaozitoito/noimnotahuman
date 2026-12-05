@@ -23,6 +23,7 @@ local rng = Random.new()
 
 -- visitantes atravessam uns aos outros: quem fura a fila passa pela trilha sem trombar
 local PhysicsService = game:GetService("PhysicsService")
+local InsertService = game:GetService("InsertService")
 PhysicsService:RegisterCollisionGroup("Visitantes")
 PhysicsService:CollisionGroupSetCollidable("Visitantes", "Visitantes", false)
 
@@ -245,6 +246,19 @@ local function novoVisitante(entrada: Queue.Entrada?, nascerEm: Vector3?): Model
 		laudo.sujeito = entrada and nomeTela or "@ANDARILHO"
 		laudo.roblox = (desc and nome) or "—"
 		laudo.userId = desc and id or nil
+		-- liga cada item ao acessório no rig (mesmo nome do asset) pro HUD mostrar ele em 3D
+		local porNome = {}
+		for _, a in rig:GetChildren() do
+			if a:IsA("Accessory") then porNome[a.Name] = a end
+		end
+		for _, item in laudo.itens do
+			local ok, modelo = pcall(InsertService.LoadAsset, InsertService, item.id)
+			if ok and modelo then
+				local a = modelo:FindFirstChildWhichIsA("Accessory")
+				item.acc = a and porNome[a.Name] or nil
+				modelo:Destroy()
+			end
+		end
 		laudos[rig] = laudo
 	end)
 	entradas[rig] = entrada
