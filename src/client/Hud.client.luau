@@ -258,7 +258,7 @@ end
 
 local roleta = Instance.new("Frame")
 roleta.AnchorPoint = Vector2.new(0.5, 0.5)
-roleta.Position = UDim2.fromScale(0.5, 0.7) -- centro da tela, um pouco abaixo do meio da zona da roleta
+roleta.Position = UDim2.fromScale(0.5, 0.74) -- centro da tela, embaixo, pra não roubar o foco do avatar
 roleta.Size = UDim2.fromScale(0.42, 0.42)
 roleta.BackgroundTransparency = 1
 roleta.Visible = false
@@ -429,10 +429,10 @@ local function pintarRoda(chance: number)
 end
 
 -- "POR UM FIO!" e carimbo
-local aviso = label(area, UDim2.fromScale(0.05, 0.455), UDim2.fromScale(0.83, 0.04), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
+local aviso = label(area, UDim2.fromScale(0.05, 0.495), UDim2.fromScale(0.83, 0.04), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
 aviso.TextXAlignment = Enum.TextXAlignment.Center
 
-local carimbo = label(area, UDim2.fromScale(0.15, 0.5), UDim2.fromScale(0.7, 0.075), VERDE, Enum.Font.GothamBlack) -- logo acima da roleta, sem cobrir a roda
+local carimbo = label(area, UDim2.fromScale(0.15, 0.54), UDim2.fromScale(0.7, 0.075), VERDE, Enum.Font.GothamBlack) -- logo acima da roleta, sem cobrir a roda
 local contorno = Instance.new("UIStroke")
 contorno.Thickness = 5
 contorno.Parent = carimbo
@@ -555,6 +555,56 @@ local function pop(s: UIScale, de: number, dur: number?)
 	tween(s, dur or 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
+-- faixa de evento aleatório (PERGUNTA, APAGÃO, ROLETA MALUCA, FURA-FILA)
+local faixa = Instance.new("Frame")
+faixa.Position = UDim2.fromScale(0.04, 0.305) -- embaixo da ficha, sem invadir a grade de itens
+faixa.Size = UDim2.fromScale(0.58, 0.07)
+faixa.BackgroundTransparency = 1
+faixa.Visible = false
+faixa.ZIndex = 21
+faixa.Parent = area
+local faixaEscala = escalaDe(faixa)
+local faixaNome = label(faixa, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.55), OURO, Enum.Font.GothamBlack)
+faixaNome.TextXAlignment = Enum.TextXAlignment.Center
+faixaNome.ZIndex = 21
+local faixaTexto = label(faixa, UDim2.fromScale(0.05, 0.58), UDim2.fromScale(0.9, 0.42), BRANCO, Enum.Font.GothamBlack)
+faixaTexto.TextXAlignment = Enum.TextXAlignment.Center
+faixaTexto.ZIndex = 21
+local faixaVez = 0
+
+-- apagão: tela escura piscando por cima de tudo (menos da faixa)
+local breu = Instance.new("Frame")
+breu.Size = UDim2.fromScale(1, 1)
+breu.BackgroundColor3 = Color3.new(0, 0, 0)
+breu.BorderSizePixel = 0
+breu.BackgroundTransparency = 1
+breu.ZIndex = 20
+breu.Parent = area
+
+local function mostrarEvento(dados)
+	faixaVez += 1
+	local vez = faixaVez
+	faixaNome.Text = dados.nome
+	faixaTexto.Text = dados.texto or ""
+	faixa.Visible = true
+	faixa.Rotation = rng:NextNumber(-4, 4)
+	pop(faixaEscala, 2.2, 0.35)
+	task.delay(dados.apagao or 2.6, function()
+		if faixaVez == vez then faixa.Visible = false end
+	end)
+	if dados.apagao then
+		-- pisca, apaga de vez e volta
+		task.spawn(function()
+			for _, tr in { 0, 0.6, 0, 0.4, 0 } do
+				breu.BackgroundTransparency = tr
+				task.wait(0.08)
+			end
+			task.wait(dados.apagao - 0.7)
+			tween(breu, 0.3, { BackgroundTransparency = 1 })
+		end)
+	end
+end
+
 local contador = Instance.new("NumberValue")
 contador.Changed:Connect(function(v) valor.Text = formatar(v) end)
 
@@ -572,6 +622,10 @@ local giro = 0 -- cancela animações antigas quando chega um evento novo
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 	if tipo == "balao" then
 		if dados.rig then balao(dados.rig, dados.texto, dados.dur) end
+		return
+	end
+	if tipo == "evento" then
+		mostrarEvento(dados)
 		return
 	end
 	if tipo == "scan" then
@@ -651,13 +705,17 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		roleta.Visible = true
 		pop(roletaEscala, 0.3, 0.3)
 		-- várias voltas, desacelerando (quint), parando com o alvo embaixo do ponteiro
-		local T = Config.TEMPO_ROLETA - 0.15
-		local final = -(360 * 5 + dados.alvo * 360)
+		local T = Config.TEMPO_ROLETA - 0.15 + (dados.maluca and Config.EXTRA_MALUCA or 0)
+		local final = -(360 * (dados.maluca and 9 or 5) + dados.alvo * 360)
 		local t0 = os.clock()
 		local fatia = -1
 		while giro == meu do
 			local t = math.min((os.clock() - t0) / T, 1)
 			roda.Rotation = final * (1 - (1 - t) ^ 5)
+			if dados.maluca then
+				-- dá ré e tranca no caminho, mas termina no mesmo alvo
+				roda.Rotation += math.sin(t * math.pi * 5) * 70 * (1 - t)
+			end
 			endireitar()
 			-- tique: o ponteiro pula a cada marquinha que passa e as lâmpadas piscam
 			local f = math.floor(((-roda.Rotation) % 360) / 360 * TIQUES)

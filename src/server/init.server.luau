@@ -409,6 +409,28 @@ end)
 sincronizarFila()
 task.wait(1)
 
+-- eventos aleatórios do ciclo (Config.EVENTO_CHANCE); o cliente mostra a faixa e os efeitos
+local EVENTOS = { "pergunta", "apagao", "maluca", "furafila" }
+local ultimoEvento
+local function sortearEvento(): string?
+	if rng:NextNumber() >= Config.EVENTO_CHANCE then return nil end
+	local e
+	repeat e = sortear(EVENTOS) until e ~= ultimoEvento
+	ultimoEvento = e
+	return e
+end
+
+-- FURA-FILA: um andarilho passa correndo pela fila e é arremessado antes de chegar na janela
+local function furaFila()
+	Fx:FireAllClients("evento", { nome = "FURA-FILA!", texto = "volta pro fim da fila" })
+	local f = novoVisitante(nil, Vector3.new(-5, 3, Config.MARCA.Z - 45))
+	local placa = f:FindFirstChild("Plaquinha", true)
+	if placa then placa.Enabled = false end
+	andar(f, Config.MARCA + Vector3.new(-5, 0, -3))
+	if f.Parent then arremessar(f) end
+	task.delay(Config.SUMIR_DEPOIS + 5, function() laudos[f], entradas[f] = nil, nil end)
+end
+
 while true do
 	local rig = table.remove(fila, 1)
 	avancarFila()
@@ -416,10 +438,19 @@ while true do
 	if not rig then task.wait(0.3) end
 
 	if rig and rig.Parent and rig.PrimaryPart then
+		local evento = sortearEvento()
 		Fx:FireAllClients("chegada", { rig = rig })
 		andar(rig, Config.MARCA)
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
-		balao(rig, sortear(Config.FALAS_CHEGADA), Config.TEMPO_SCAN + 1.6)
+		if evento == "pergunta" then
+			-- PERGUNTA DE SEGURANÇA: a faixa pergunta, o visitante responde besteira
+			local q = sortear(Config.PERGUNTAS)
+			Fx:FireAllClients("evento", { nome = "PERGUNTA DE SEGURANÇA", texto = q.p })
+			task.wait(1.2)
+			balao(rig, sortear(q.r), Config.TEMPO_SCAN + 1.6)
+		else
+			balao(rig, sortear(Config.FALAS_CHEGADA), Config.TEMPO_SCAN + 1.6)
+		end
 		-- chega fazendo uma pose/emote aleatório pra câmera
 		animar(rig, sortear(Config.ANIM_CHEGADA), Config.TEMPO_SCAN + 1)
 
@@ -437,6 +468,7 @@ while true do
 		local aprovado = laudo.aprovado
 
 		Fx:FireAllClients("laudo", laudo)
+		if evento == "furafila" then task.spawn(furaFila) end
 		-- enquanto é inspecionado: olha em volta (mais comum), acena, aponta ou ri de nervoso
 		animar(rig, sortear({ Config.ANIM_OLHAR, Config.ANIM_OLHAR, Config.ANIM_TCHAU, Config.ANIM_APONTAR, Config.ANIM_RIR }), Config.TEMPO_INSPECAO)
 		task.wait(Config.TEMPO_INSPECAO)
@@ -450,8 +482,15 @@ while true do
 		else
 			alvo = quase and c + 0.015 or c + (1 - c) * rng:NextNumber(0.15, 0.9)
 		end
-		Fx:FireAllClients("roleta", { chance = c, alvo = math.clamp(alvo, 0.01, 0.99), quase = quase })
-		task.wait(Config.TEMPO_ROLETA)
+		local maluca = evento == "maluca"
+		if maluca then Fx:FireAllClients("evento", { nome = "ROLETA MALUCA!", texto = "segura que ela endoidou" }) end
+		Fx:FireAllClients("roleta", { chance = c, alvo = math.clamp(alvo, 0.01, 0.99), quase = quase, maluca = maluca })
+		task.wait(Config.TEMPO_ROLETA + (maluca and Config.EXTRA_MALUCA or 0))
+		if evento == "apagao" then
+			-- APAGÃO: a luz cai bem na hora do resultado
+			Fx:FireAllClients("evento", { nome = "APAGÃO!", texto = "", apagao = Config.TEMPO_APAGAO })
+			task.wait(Config.TEMPO_APAGAO)
+		end
 
 		local ouro = aprovado and laudo.preco >= Config.OURO_MIN and rng:NextNumber() < Config.OURO_CHANCE
 		Fx:FireAllClients("veredito", { aprovado = aprovado, ouro = ouro, rig = rig, preco = laudo.preco })

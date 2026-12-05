@@ -80,7 +80,8 @@ if (FAKE) {
     process.exit(1);
   }
   const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require("tiktok-live-connector");
-  const conexao = new TikTokLiveConnection(TIKTOK_USER, { enableExtendedGiftInfo: false });
+  // SIGN_API_KEY (EulerStream, grátis) só é preciso se a conexão reclamar de limite/assinatura
+  const conexao = new TikTokLiveConnection(TIKTOK_USER, { enableExtendedGiftInfo: false, signApiKey: process.env.SIGN_API_KEY || undefined });
 
   conexao.on(WebcastEvent.CHAT, (d) => publicar({ type: "chat", tiktokUser: d.user?.uniqueId, text: d.comment }));
   conexao.on(WebcastEvent.LIKE, (d) => publicar({ type: "like", tiktokUser: d.user?.uniqueId, likeCount: d.likeCount }));

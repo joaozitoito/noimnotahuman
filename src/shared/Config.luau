@@ -53,6 +53,18 @@ return {
 	OURO_CHANCE = 0.5, -- ...e mesmo assim é sorte
 	CHANCE_QUASE = 0.25, -- roleta para colada na borda da zona ("POR UM FIO!")
 
+	-- eventos aleatórios pra o ciclo não ser sempre igual (nunca o mesmo duas vezes seguidas)
+	EVENTO_CHANCE = 0.35,
+	TEMPO_APAGAO = 1.8, -- luz cai antes do veredito
+	EXTRA_MALUCA = 1.6, -- roleta maluca gira mais e dá ré
+	PERGUNTAS = {
+		{ p = "QUANTO É 2 + 2?", r = { "PEIXE", "22", "sim", "depende do dia" } },
+		{ p = "VOCÊ É HUMANO?", r = { "não", "talvez", "sim (mentira)", "bip bop" } },
+		{ p = "QUAL SEU NOME?", r = { "humano", "esqueci", "o mesmo de ontem" } },
+		{ p = "QUE DIA É HOJE?", r = { "terça de 1987", "dia de pizza", "ontem" } },
+		{ p = "O QUE VOCÊ COME?", r = { "pilha", "gente", "arroz e parafuso" } },
+	},
+
 	-- fila vazia: andarilhos (UserIds conhecidos); falhou carregar = avatar padrão
 	ANDARILHOS = { 1, 156, 261, 3, 16 },
 	AMIGOS_DE = "rafaelcpret", -- andarilhos vêm da friendlist dessa conta; nil = só a lista acima
