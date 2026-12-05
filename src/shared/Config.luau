@@ -15,7 +15,7 @@ return {
 	TEMPO_SCAN = 1, -- holograma azul na plataforma antes do laudo
 	TEMPO_INSPECAO = 3, -- itens pipocando na grade + valor contando
 	MAX_ITENS = 10,
-	TEMPO_ROLETA = 1.5,
+	TEMPO_ROLETA = 2.4, -- roda gira 5 voltas e desacelera
 	TEMPO_VEREDITO = 2,
 
 	-- reprovado voando

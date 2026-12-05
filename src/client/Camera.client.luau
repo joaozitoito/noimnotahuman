@@ -46,7 +46,8 @@ local function desejado(): (CFrame, number)
 		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9.5, 1, math.cos(a) * 9.5), p + Vector3.new(0, 1.4, 0)), 65
 	elseif plano == "roleta" then -- close, inclinado (suspense)
 		local d = math.max(7.5 - t * 0.8, 6.5)
-		return CFrame.lookAt(p + Vector3.new(0.6, 2.5, d), p + Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, 0, math.rad(7)), 55
+		-- rosto na faixa de cima (~32%): a roda da roleta ocupa 55–75% da tela
+		return CFrame.lookAt(p + Vector3.new(0.6, 2.4, d), p + Vector3.new(0, 1.8, 0)) * CFrame.Angles(0, 0, math.rad(7)), 55
 	elseif plano == "heroi" then -- de baixo pra cima, girando enquanto ele dança
 		local a = math.rad(-30 + t * 20)
 		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9, -3, math.cos(a) * 9), p + Vector3.new(0, 1.5, 0)), 70

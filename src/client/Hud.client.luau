@@ -12,6 +12,7 @@ local VERMELHO = Color3.fromRGB(255, 50, 50)
 local BRANCO = Color3.fromRGB(230, 255, 235)
 local OURO = Color3.fromRGB(255, 205, 60)
 local FUNDO = Color3.fromRGB(10, 14, 20)
+local rng = Random.new()
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Hud"
@@ -170,56 +171,167 @@ for i = 1, 2 do
 	linhas[i] = label(laudo, UDim2.fromScale(0.04, 0.08 + (i - 1) * 0.45), UDim2.fromScale(0.92, 0.38), BRANCO, Enum.Font.Code)
 end
 
--- roleta: HUMANO ◄──┼──► VISITANTE
+-- roleta redonda (zona 55–75%): fatias verdes = HUMANO (chance), vermelhas = VISITANTE.
+-- Gira várias voltas, desacelera e para no alvo que o servidor decidiu; o ponteiro fica no topo.
+local FATIAS, BARRAS = 12, 72
 local roleta = Instance.new("Frame")
-roleta.Position = UDim2.fromScale(0.05, 0.69)
-roleta.Size = UDim2.fromScale(0.83, 0.035)
-roleta.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
-roleta.BorderSizePixel = 0
+roleta.AnchorPoint = Vector2.new(0.5, 0.5)
+roleta.Position = UDim2.fromScale(0.45, 0.655)
+roleta.Size = UDim2.fromScale(0.4, 0.4)
+roleta.BackgroundTransparency = 1
 roleta.Visible = false
-local bordaR = Instance.new("UIStroke")
-bordaR.Color = BRANCO
-bordaR.Thickness = 2
-bordaR.Parent = roleta
-local cR = Instance.new("UICorner")
-cR.CornerRadius = UDim.new(1, 0)
-cR.Parent = roleta
+local quadrado = Instance.new("UIAspectRatioConstraint")
+quadrado.AspectRatio = 1
+quadrado.Parent = roleta
 roleta.Parent = area
+local roletaEscala = escalaDe(roleta)
 
-local zona = Instance.new("Frame")
-zona.BackgroundColor3 = Color3.fromRGB(30, 170, 70)
-zona.BorderSizePixel = 0
-zona.Size = UDim2.fromScale(0.5, 1)
-local cZ = Instance.new("UICorner")
-cZ.CornerRadius = UDim.new(1, 0)
-cZ.Parent = zona
-zona.Parent = roleta
+-- raios atrás da roda: só aparecem no resultado
+local raios = Instance.new("Frame")
+raios.AnchorPoint = Vector2.new(0.5, 0.5)
+raios.Position = UDim2.fromScale(0.5, 0.5)
+raios.Size = UDim2.fromScale(1.7, 1.7)
+raios.BackgroundTransparency = 1
+raios.Visible = false
+raios.ZIndex = 1
+raios.Parent = roleta
+local barrasRaio = {}
+for i = 0, 15 do
+	local h = Instance.new("Frame")
+	h.AnchorPoint = Vector2.new(0.5, 0.5)
+	h.Position = UDim2.fromScale(0.5, 0.5)
+	h.Size = UDim2.fromScale(1, 1)
+	h.BackgroundTransparency = 1
+	h.Rotation = i * 360 / 16
+	local r = Instance.new("Frame")
+	r.AnchorPoint = Vector2.new(0.5, 1)
+	r.Position = UDim2.fromScale(0.5, 0.5)
+	r.Size = UDim2.fromScale(0.07, 0.5)
+	r.BorderSizePixel = 0
+	local g = Instance.new("UIGradient") -- some na ponta
+	g.Rotation = 90
+	g.Transparency = NumberSequence.new(1, 0)
+	g.Parent = r
+	r.Parent = h
+	h.Parent = raios
+	table.insert(barrasRaio, r)
+end
 
-local tH = label(roleta, UDim2.fromScale(0.02, 0.1), UDim2.fromScale(0.4, 0.8), BRANCO, Enum.Font.GothamBlack)
-tH.Text = "HUMANO"
-tH.ZIndex = 3
-local tV = label(roleta, UDim2.fromScale(0.58, 0.1), UDim2.fromScale(0.4, 0.8), BRANCO, Enum.Font.GothamBlack)
-tV.Text = "VISITANTE"
-tV.TextXAlignment = Enum.TextXAlignment.Right
-tV.ZIndex = 3
+local roda = Instance.new("Frame")
+roda.AnchorPoint = Vector2.new(0.5, 0.5)
+roda.Position = UDim2.fromScale(0.5, 0.5)
+roda.Size = UDim2.fromScale(1, 1)
+roda.BackgroundColor3 = FUNDO
+roda.ZIndex = 2
+local cRoda = Instance.new("UICorner")
+cRoda.CornerRadius = UDim.new(0.5, 0)
+cRoda.Parent = roda
+local aro = Instance.new("UIStroke")
+aro.Color = BRANCO
+aro.Thickness = 5
+aro.Parent = roda
+roda.Parent = roleta
 
-local ponteiro = Instance.new("Frame")
-ponteiro.AnchorPoint = Vector2.new(0.5, 0.5)
-ponteiro.Position = UDim2.fromScale(0, 0.5)
-ponteiro.Size = UDim2.new(0, 7, 1.8, 0)
-local cP = Instance.new("UICorner")
-cP.CornerRadius = UDim.new(1, 0)
-cP.Parent = ponteiro
-ponteiro.BackgroundColor3 = Color3.new(1, 1, 1)
-ponteiro.BorderSizePixel = 0
-ponteiro.ZIndex = 4
+-- cada barra é um raio da roda; juntas viram as fatias (gira em volta do centro pelo suporte do tamanho da roda)
+local barras: { Frame } = {}
+for i = 0, BARRAS - 1 do
+	local suporte = Instance.new("Frame")
+	suporte.AnchorPoint = Vector2.new(0.5, 0.5)
+	suporte.Position = UDim2.fromScale(0.5, 0.5)
+	suporte.Size = UDim2.fromScale(0.97, 0.97)
+	suporte.BackgroundTransparency = 1
+	suporte.Rotation = (i + 0.5) * 360 / BARRAS
+	suporte.ZIndex = 2 -- a HUD usa ZIndex global: tem que ficar por cima do fundo da roda
+	local b = Instance.new("Frame")
+	b.AnchorPoint = Vector2.new(0.5, 1)
+	b.Position = UDim2.fromScale(0.5, 0.5)
+	b.Size = UDim2.fromScale(0.055, 0.5)
+	b.BorderSizePixel = 0
+	b.ZIndex = 2
+	b.Parent = suporte
+	suporte.Parent = roda
+	barras[i + 1] = b
+end
+
+local function rotuloNaRoda(texto: string): (Frame, TextLabel)
+	local suporte = Instance.new("Frame")
+	suporte.AnchorPoint = Vector2.new(0.5, 0.5)
+	suporte.Position = UDim2.fromScale(0.5, 0.5)
+	suporte.Size = UDim2.fromScale(1, 1)
+	suporte.BackgroundTransparency = 1
+	suporte.ZIndex = 3
+	local t = label(suporte, UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.5, 0.12), BRANCO, Enum.Font.GothamBlack)
+	t.AnchorPoint = Vector2.new(0.5, 0.5)
+	t.TextXAlignment = Enum.TextXAlignment.Center
+	t.Text = texto
+	t.ZIndex = 3
+	suporte.Parent = roda
+	return suporte, t
+end
+local rotH = rotuloNaRoda("HUMANO")
+local rotV = rotuloNaRoda("VISITANTE")
+
+-- miolo
+local miolo = Instance.new("TextLabel")
+miolo.AnchorPoint = Vector2.new(0.5, 0.5)
+miolo.Position = UDim2.fromScale(0.5, 0.5)
+miolo.Size = UDim2.fromScale(0.24, 0.24)
+miolo.BackgroundColor3 = FUNDO
+miolo.Font = Enum.Font.GothamBlack
+miolo.TextScaled = true
+miolo.TextColor3 = BRANCO
+miolo.Text = "?"
+miolo.ZIndex = 4
+local cM = Instance.new("UICorner")
+cM.CornerRadius = UDim.new(0.5, 0)
+cM.Parent = miolo
+local bM = Instance.new("UIStroke")
+bM.Color = BRANCO
+bM.Thickness = 3
+bM.Parent = miolo
+miolo.Parent = roleta
+local mioloEscala = escalaDe(miolo)
+
+-- ponteiro fixo no topo
+local ponteiro = Instance.new("TextLabel")
+ponteiro.AnchorPoint = Vector2.new(0.5, 0.35)
+ponteiro.Position = UDim2.fromScale(0.5, 0)
+ponteiro.Size = UDim2.fromScale(0.2, 0.2)
+ponteiro.BackgroundTransparency = 1
+ponteiro.Font = Enum.Font.GothamBlack
+ponteiro.TextScaled = true
+ponteiro.Text = "▼"
+ponteiro.TextColor3 = OURO
+ponteiro.TextStrokeTransparency = 0
+ponteiro.ZIndex = 5
 ponteiro.Parent = roleta
+local ponteiroEscala = escalaDe(ponteiro)
+
+local function pintarRoda(chance: number)
+	for i, b in barras do
+		local f = (i - 0.5) / BARRAS
+		local claro = math.floor(f * FATIAS) % 2 == 0
+		if f < chance then
+			b.BackgroundColor3 = claro and Color3.fromRGB(40, 210, 95) or Color3.fromRGB(25, 150, 65)
+		else
+			b.BackgroundColor3 = claro and Color3.fromRGB(225, 45, 45) or Color3.fromRGB(150, 25, 30)
+		end
+	end
+	-- rótulos no meio de cada zona, lendo de dentro pra fora
+	rotH.Rotation = chance * 180
+	rotV.Rotation = (chance + 1) * 180
+	roda.Rotation = 0
+	aro.Color = BRANCO
+	miolo.Text = "?"
+	miolo.TextColor3 = BRANCO
+	raios.Visible = false
+end
 
 -- "POR UM FIO!" e carimbo
-local aviso = label(area, UDim2.fromScale(0.05, 0.735), UDim2.fromScale(0.83, 0.04), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
+local aviso = label(area, UDim2.fromScale(0.05, 0.495), UDim2.fromScale(0.83, 0.035), Color3.fromRGB(255, 220, 60), Enum.Font.GothamBlack)
 aviso.TextXAlignment = Enum.TextXAlignment.Center
 
-local carimbo = label(area, UDim2.fromScale(0.04, 0.78), UDim2.fromScale(0.85, 0.1), VERDE, Enum.Font.GothamBlack) -- abaixo da roleta: não cobre o avatar
+local carimbo = label(area, UDim2.fromScale(0.04, 0.6), UDim2.fromScale(0.85, 0.1), VERDE, Enum.Font.GothamBlack) -- carimbado em cima da roleta (zona 55–75%)
 local contorno = Instance.new("UIStroke")
 contorno.Thickness = 5
 contorno.Parent = carimbo
@@ -231,13 +343,15 @@ local escala = escalaDe(carimbo)
 
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
--- balão de fala na tela: pequeno, em cima da cabeça, e nunca sai da área 9:16
--- (nem encosta nos botões do TikTok à direita)
-local baloes: { [Model]: { f: TextLabel, ate: number } } = {}
+-- balão de fala na tela: pequeno, sempre à ESQUERDA da cabeça (com rabinho apontando pra ela), sem cobrir o rosto,
+-- e nunca sai da área 9:16 (nem encosta nos botões do TikTok à direita)
+local baloes: { [Model]: { f: TextLabel, rabo: Frame, ate: number } } = {}
 local function balao(rig: Model, texto: string, dur: number)
-	if baloes[rig] then baloes[rig].f:Destroy() end
+	if baloes[rig] then
+		baloes[rig].f:Destroy()
+		baloes[rig].rabo:Destroy()
+	end
 	local f = Instance.new("TextLabel")
-	f.AnchorPoint = Vector2.new(0.5, 1)
 	f.AutomaticSize = Enum.AutomaticSize.XY
 	f.Size = UDim2.new()
 	f.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -265,10 +379,23 @@ local function balao(rig: Model, texto: string, dur: number)
 	borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	borda.Parent = f
 	f.Parent = area
+	-- rabinho: quadrado girado atrás do balão, só a ponta aparece
+	local rabo = Instance.new("Frame")
+	rabo.AnchorPoint = Vector2.new(0.5, 0.5)
+	rabo.Size = UDim2.fromOffset(f.TextSize * 0.7, f.TextSize * 0.7)
+	rabo.Rotation = 45
+	rabo.BackgroundColor3 = Color3.new(1, 1, 1)
+	rabo.BorderSizePixel = 0
+	rabo.ZIndex = 7
+	rabo.Visible = false
+	local bR = Instance.new("UIStroke")
+	bR.Thickness = 2
+	bR.Parent = rabo
+	rabo.Parent = area
 	local e = escalaDe(f)
 	e.Scale = 0
 	tween(e, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-	baloes[rig] = { f = f, ate = os.clock() + dur }
+	baloes[rig] = { f = f, rabo = rabo, ate = os.clock() + dur }
 end
 
 RunService.RenderStepped:Connect(function()
@@ -279,21 +406,35 @@ RunService.RenderStepped:Connect(function()
 		local cabeca = rig.Parent and rig:FindFirstChild("Head") :: BasePart?
 		if os.clock() > b.ate or not cabeca then
 			b.f:Destroy()
+			b.rabo:Destroy()
 			baloes[rig] = nil
 			continue
 		end
-		-- ponto logo acima do topo da cabeça
-		local p = camera:WorldToViewportPoint(cabeca.Position + Vector3.new(0, cabeca.Size.Y * 0.5 + 0.6, 0))
-		if p.Z < 0 then
-			b.f.Visible = false -- atrás da câmera
+		-- bordas esquerda/direita da cabeça na tela (o lado é o da câmera, vale em qualquer plano)
+		local r = math.max(cabeca.Size.X, cabeca.Size.Z) * 0.5 + 0.35
+		local lado = camera.CFrame.RightVector * r
+		local pC = camera:WorldToViewportPoint(cabeca.Position)
+		local pE = camera:WorldToViewportPoint(cabeca.Position - lado)
+		local pT = camera:WorldToViewportPoint(cabeca.Position + camera.CFrame.UpVector * cabeca.Size.Y * 0.5)
+		if pC.Z < 0 then
+			b.f.Visible, b.rabo.Visible = false, false -- atrás da câmera
 			continue
 		end
-		local meia = b.f.AbsoluteSize.X / 2 / tam.X
+		local function rel(v: Vector3): Vector2
+			return Vector2.new((v.X - origem.X) / tam.X, (v.Y - origem.Y) / tam.Y)
+		end
+		local esq, topo = rel(pE), rel(pT)
+		local largura = b.f.AbsoluteSize.X / tam.X
 		local alto = b.f.AbsoluteSize.Y / tam.Y
-		local x = math.clamp((p.X - origem.X) / tam.X, 0.03 + meia, 0.88 - meia)
-		local y = math.clamp((p.Y - origem.Y) / tam.Y, 0.03 + alto, 0.97)
+		local MIN_X = 0.03
+		-- sempre do lado esquerdo da cabeça (a direita é dos botões do TikTok); só desliza se encostar na borda
+		local y = math.clamp(topo.Y, 0.03 + alto / 2, 0.97 - alto / 2)
+		b.f.AnchorPoint = Vector2.new(1, 0.5)
+		local x = math.clamp(esq.X, MIN_X + largura, 0.88)
 		b.f.Position = UDim2.fromScale(x, y)
-		b.f.Visible = true
+		-- rabinho na borda do balão virada pra cabeça, um pouco abaixo do meio
+		b.rabo.Position = UDim2.fromScale(x, y + alto * 0.25)
+		b.f.Visible, b.rabo.Visible = true, true
 	end
 end)
 
@@ -396,21 +537,30 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		end
 	elseif tipo == "roleta" then
 		laudo.Visible = false
+		pintarRoda(dados.chance)
 		roleta.Visible = true
-		zona.Size = UDim2.fromScale(dados.chance, 1)
-		-- ponteiro vai e volta, desacelerando, e para no alvo: 2 idas e voltas + alvo
-		local T = Config.TEMPO_ROLETA - 0.1
-		local D = 4 + dados.alvo
+		pop(roletaEscala, 0.3, 0.3)
+		-- várias voltas, desacelerando (quint), parando com o alvo embaixo do ponteiro
+		local T = Config.TEMPO_ROLETA - 0.15
+		local final = -(360 * 5 + dados.alvo * 360)
 		local t0 = os.clock()
+		local fatia = -1
 		while giro == meu do
 			local t = math.min((os.clock() - t0) / T, 1)
-			local x = D * (1 - (1 - t) ^ 3) % 2
-			ponteiro.Position = UDim2.fromScale(x <= 1 and x or 2 - x, 0.5)
+			roda.Rotation = final * (1 - (1 - t) ^ 5)
+			-- tique: o ponteiro pula a cada fatia que passa
+			local f = math.floor(((-roda.Rotation) % 360) / 360 * FATIAS)
+			if f ~= fatia then
+				fatia = f
+				ponteiro.Rotation = rng:NextNumber(-25, -12)
+				tween(ponteiro, 0.12, { Rotation = 0 })
+			end
 			if t >= 1 then break end
 			RunService.RenderStepped:Wait()
 		end
 		if giro == meu and dados.quase then
 			aviso.Text = "POR UM FIO!"
+			pop(escalaDe(aviso), 1.6, 0.3)
 		end
 	elseif tipo == "veredito" then
 		for _, t in tiles do t.frame.Visible = false end -- abre espaço pro balãozinho de fala
@@ -419,6 +569,17 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		carimbo.Rotation = dados.aprovado and -4 or 8
 		carimbo.Visible = true
 		pop(escala, 3, 0.35)
+		-- roda: aro e miolo na cor do resultado, pulo e raios girando atrás
+		local cor = dados.aprovado and VERDE or VERMELHO
+		aro.Color = cor
+		miolo.Text = dados.aprovado and "✓" or "✕"
+		miolo.TextColor3 = cor
+		pop(mioloEscala, 2, 0.4)
+		pop(roletaEscala, 1.18, 0.35)
+		for _, r in barrasRaio do r.BackgroundColor3 = dados.ouro and OURO or cor end
+		raios.Visible = true
+		raios.Rotation = 0
+		tween(raios, Config.TEMPO_VEREDITO, { Rotation = 60 }, Enum.EasingStyle.Linear)
 		if dados.ouro then pop(valorEscala, 1.6, 0.5) end
 		task.wait(Config.TEMPO_VEREDITO - 0.2)
 		if giro == meu then esconderTudo() end
