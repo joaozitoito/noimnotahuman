@@ -441,17 +441,12 @@ while true do
 	if not rig then task.wait(0.3) end
 
 	if rig and rig.Parent and rig.PrimaryPart then
+		Fx:FireAllClients("chegada", { rig = rig })
 		andar(rig, Config.MARCA)
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
-		local hum = rig:FindFirstChildOfClass("Humanoid")
 		balao(rig, sortear(Config.FALAS_CHEGADA), Config.TEMPO_SCAN + 1.6)
-		if hum then
-			-- pulinho de chegada; o scan só começa depois que ele cai (a plataforma usa a altura do pé)
-			hum.Jump = true
-			task.wait(0.15)
-			local ate = os.clock() + 1
-			while hum.FloorMaterial == Enum.Material.Air and os.clock() < ate do task.wait(0.05) end
-		end
+		-- chega fazendo uma pose/emote aleatório pra câmera
+		animar(rig, sortear(Config.ANIM_CHEGADA), Config.TEMPO_SCAN + 1)
 
 		-- na janela o nome já está na ficha do HUD: some a plaquinha
 		local placa = rig:FindFirstChild("Plaquinha", true)

@@ -29,6 +29,8 @@ return {
 	ANIM_TCHAU = "rbxassetid://507770239",
 	ANIM_APONTAR = "rbxassetid://507770453",
 	ANIM_RIR = "rbxassetid://507770818",
+	-- pose/emote quando chega na janela (sorteado)
+	ANIM_CHEGADA = { "rbxassetid://507770239", "rbxassetid://507770453", "rbxassetid://507770818", "rbxassetid://507770677", "rbxassetid://507776043", "rbxassetid://507777268" },
 	ANIM_APROVADO = "rbxassetid://97090370019340", -- passinho do Jamal (emote "Passinho do Jamal" do catálogo, EMOVA)
 	ANIM_DANCAS = { "rbxassetid://507776043", "rbxassetid://507777268" }, -- /e dance2, dance3 (aprovado comum)
 
