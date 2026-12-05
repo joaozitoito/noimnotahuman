@@ -82,8 +82,8 @@ voz.Volume = Config.NARRACAO_VOLUME
 voz.Parent = SoundService
 -- respiro: depois de cada fala o porteiro fica quieto FALA_PAUSA s; momentos comuns só às vezes
 local CHANCE_FALA = {
-	chegada = 0.15, itens = 0.15, padrao = 0.4, roleta = 0.1, humano = 0.35, visitante = 0.35,
-	fio = 0.6, pergunta = 0.7, furafila = 0.7, apagao = 0.7, maluca = 0.7,
+	chegada = 0.25, itens = 0.25, padrao = 0.5, roleta = 0.2, humano = 0.45, visitante = 0.45,
+	fio = 0.8, pergunta = 0.85, furafila = 0.85, apagao = 0.85, maluca = 0.85,
 } -- presente e chamada sempre
 local falaVez, ultimaFala, livreEm = 0, 0, 0
 local ultimaDoGrupo: { [string]: number } = {}
