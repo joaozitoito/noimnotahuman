@@ -62,7 +62,7 @@ return {
 	LIKES_APAGAO = 500, -- a cada tantas curtidas da live, o próximo julgamento tem APAGÃO
 
 	-- narração do porteiro: um mp3 só com as 29 falas (audio/porteiro.mp3); 0 = sem voz até subir o áudio
-	NARRACAO_ID = 0,
+	NARRACAO_ID = 112153333077865,
 	NARRACAO_VOLUME = 1,
 	CTA_INTERVALO = 75, -- de tanto em tanto tempo o porteiro chama o chat (nick / presente)
 
