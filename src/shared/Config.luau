@@ -64,7 +64,8 @@ return {
 	-- narração do porteiro: um mp3 só com as 29 falas (audio/porteiro.mp3); 0 = sem voz até subir o áudio
 	NARRACAO_ID = 112153333077865,
 	NARRACAO_VOLUME = 1,
-	CTA_INTERVALO = 75, -- de tanto em tanto tempo o porteiro chama o chat (nick / presente)
+	FALA_PAUSA = 7, -- silêncio mínimo entre uma fala e outra
+	CTA_INTERVALO = 120, -- de tanto em tanto tempo o porteiro chama o chat (nick / presente)
 
 	-- eventos aleatórios pra o ciclo não ser sempre igual (nunca o mesmo duas vezes seguidas)
 	EVENTO_CHANCE = 0.35,

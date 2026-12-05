@@ -80,16 +80,23 @@ voz.Name = "Porteiro"
 voz.SoundId = Config.NARRACAO_ID ~= 0 and ("rbxassetid://" .. Config.NARRACAO_ID) or ""
 voz.Volume = Config.NARRACAO_VOLUME
 voz.Parent = SoundService
-local falaVez, ultimaFala = 0, 0
+-- respiro: depois de cada fala o porteiro fica quieto FALA_PAUSA s; momentos comuns só às vezes
+local CHANCE_FALA = { chegada = 0.3, itens = 0.3, padrao = 0.6, roleta = 0.25, humano = 0.55, visitante = 0.55 } -- o resto (eventos, presente, fio, chamada) sempre
+local falaVez, ultimaFala, livreEm = 0, 0, 0
+local ultimaDoGrupo: { [string]: number } = {}
 local function falar(grupo: string)
 	if voz.SoundId == "" then return end
 	local g = GRUPOS[grupo]
-	if not g then return end
-	local n = g[rng:NextInteger(1, #g)]
+	if not g or os.clock() < livreEm then return end
+	if rng:NextNumber() > (CHANCE_FALA[grupo] or 1) then return end
+	local n
+	repeat n = g[rng:NextInteger(1, #g)] until #g == 1 or n ~= ultimaDoGrupo[grupo] -- não repete a mesma seguida
+	ultimaDoGrupo[grupo] = n
 	local f = FALAS[n]
 	falaVez += 1
 	local vez = falaVez
 	ultimaFala = os.clock()
+	livreEm = ultimaFala + (f[2] - f[1]) + Config.FALA_PAUSA
 	voz.TimePosition = math.max(f[1] - 0.05, 0)
 	voz:Play()
 	task.delay(f[2] - f[1] + 0.15, function()
