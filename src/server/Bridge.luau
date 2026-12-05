@@ -36,7 +36,9 @@ end
 -- URL da ponte: atributo PonteUrl do ServerStorage ou o último "/ponte <url>" salvo no DataStore.
 -- O túnel grátis muda de endereço a cada vez que liga; assim não precisa republicar o jogo.
 local loja = nil
-pcall(function() loja = DataStoreService:GetDataStore("Ponte") end)
+if not RunService:IsStudio() then -- no Studio o DataStore costuma estar bloqueado e só gera aviso
+	pcall(function() loja = DataStoreService:GetDataStore("Ponte") end)
+end
 
 local function urlAtual(): string?
 	local url = ServerStorage:GetAttribute("PonteUrl")
