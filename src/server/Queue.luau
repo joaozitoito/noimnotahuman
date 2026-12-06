@@ -12,6 +12,8 @@ local pendentes: { Entrada } = {}
 local presentes: { [string]: boolean } = {} -- na fila pendente, na trilha ou na janela
 local ativos: { [string]: Entrada } = {} -- mesma coisa, com a entrada (pra somar presente de quem já está na trilha)
 local cooldown: { [string]: number } = {}
+-- comentou durante o cooldown: só entra com a fila vazia, mas sempre antes de andarilho
+local reserva: { Entrada } = {}
 local vinculo: { [string]: { userId: number, nick: string } } = {}
 local nickCache: { [string]: any } = {} -- nick minúsculo -> {userId, nick} | false
 
@@ -67,6 +69,16 @@ local function inserir(e: Entrada)
 	ativos[e.tiktokUser] = e
 end
 
+local function tirarDaReserva(user: string): boolean
+	for i, p in reserva do
+		if p.tiktokUser == user then
+			table.remove(reserva, i)
+			return true
+		end
+	end
+	return false
+end
+
 -- comentário: tenta o nick, vincula e entra (uma vez só, respeitando o cooldown)
 function Queue.comentar(user: string, texto: string)
 	if user == "" then return end
@@ -76,14 +88,25 @@ function Queue.comentar(user: string, texto: string)
 		if r then
 			vinculo[user] = r
 			-- já está esperando: só atualiza o avatar
-			for _, p in pendentes do
-				if p.tiktokUser == user then
-					p.userId, p.nick = r.userId, r.nick
+			for _, lista in { pendentes, reserva } do
+				for _, p in lista do
+					if p.tiktokUser == user then
+						p.userId, p.nick = r.userId, r.nick
+					end
 				end
 			end
 		end
 	end
-	if presentes[user] or (cooldown[user] and os.clock() < cooldown[user]) then return end
+	if presentes[user] then return end
+	if cooldown[user] and os.clock() < cooldown[user] then
+		for _, p in reserva do
+			if p.tiktokUser == user then return end -- já está na reserva: mantém o lugar
+		end
+		if #reserva >= Config.FILA_MAX then table.remove(reserva, 1) end
+		table.insert(reserva, nova(user, false))
+		return
+	end
+	tirarDaReserva(user)
 	inserir(nova(user, false))
 end
 
@@ -101,17 +124,25 @@ function Queue.presente(user: string, moedas: number)
 		end
 	end
 	if presentes[user] then return end -- já está na trilha ou na janela (moedas já somadas)
+	tirarDaReserva(user)
 	local e = nova(user, true)
 	e.moedas = moedas
 	inserir(e)
 end
 
 function Queue.proximo(): Entrada?
-	return table.remove(pendentes, 1)
+	local e = table.remove(pendentes, 1)
+	if e then return e end
+	e = table.remove(reserva, 1)
+	if e then
+		presentes[e.tiktokUser] = true
+		ativos[e.tiktokUser] = e
+	end
+	return e
 end
 
 function Queue.espiar(): Entrada?
-	return pendentes[1]
+	return pendentes[1] or reserva[1]
 end
 
 -- volta pra frente (saiu da trilha pra dar lugar a um VIP)

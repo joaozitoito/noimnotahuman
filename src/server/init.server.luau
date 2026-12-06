@@ -315,8 +315,18 @@ local function avancarFila()
 	end
 end
 
--- a trilha mostra os 4 próximos: andarilho (amigo da friendlist) só tapa buraco; quem comenta passa sempre na frente dele
+-- a trilha mostra os 4 próximos: andarilho (amigo da friendlist) só tapa buraco; quem comenta passa sempre na frente dele.
+-- No máximo 1 andarilho por vez, só pra janela não ficar parada.
 local sincronizando = false
+local criandoHumano = 0 -- avatar de alguém da live carregando: ainda não está na fila, mas já tem prioridade
+
+local function humanoEsperando(): boolean
+	if Queue.espiar() or criandoHumano > 0 then return true end
+	for _, r in fila do
+		if entradas[r] then return true end
+	end
+	return false
+end
 local function sincronizarFila()
 	if sincronizando then return end
 	sincronizando = true
@@ -329,7 +339,9 @@ local function sincronizarFila()
 		end
 		if prox and (#fila < Config.FILA_VISIVEL or temAndarilho or (prox.vip and temNormal)) then
 			local e = Queue.proximo() :: Queue.Entrada
+			criandoHumano += 1
 			local rig = novoVisitante(e)
+			criandoHumano -= 1
 			-- VIP vai depois dos outros VIPs; normal vai depois da gente da live, sempre na frente de andarilho
 			local pos = 1
 			while fila[pos] and entradas[fila[pos]] and (entradas[fila[pos]].vip or not e.vip) do pos += 1 end
@@ -357,7 +369,7 @@ local function sincronizarFila()
 					r:Destroy()
 				end)
 			end
-		elseif not prox and #fila < Config.FILA_VISIVEL then
+		elseif not prox and not temAndarilho and #fila < Config.FILA_VISIVEL then
 			table.insert(fila, novoVisitante(nil))
 		else
 			break
@@ -369,9 +381,7 @@ end
 
 -- ao abrir, a fila já nasce pronta nos lugares (sem esperar todo mundo vir lá do fundo).
 -- Antes do simulador e do loop de sincronizar, senão os dois enchem a fila ao mesmo tempo.
-for i = 1, Config.FILA_VISIVEL do
-	table.insert(fila, novoVisitante(nil, lugarDaFila(i)))
-end
+table.insert(fila, novoVisitante(nil, lugarDaFila(1)))
 avancarFila()
 
 -- eventos da live (ou do simulador do Studio)
@@ -436,7 +446,24 @@ local function furaFila()
 	task.delay(Config.SUMIR_DEPOIS + 5, function() laudos[f], entradas[f] = nil, nil end)
 end
 
+-- andarilho desiste e volta pro fundo (tem gente da live esperando)
+local function dispensar(rig: Model)
+	laudos[rig] = nil
+	local placa = rig:FindFirstChild("Plaquinha", true)
+	if placa then placa.Enabled = false end
+	task.spawn(function()
+		andar(rig, Vector3.new(0, 3, Config.SURGE_Z))
+		rig:Destroy()
+	end)
+end
+
 while true do
+	-- andarilho nunca passa na frente de humano: se tem alguém da live a caminho, ele espera a vez
+	if fila[1] and not entradas[fila[1]] and humanoEsperando() then
+		task.spawn(sincronizarFila)
+		task.wait(0.3)
+		continue
+	end
 	local rig = table.remove(fila, 1)
 	avancarFila()
 	task.spawn(sincronizarFila)
@@ -449,6 +476,10 @@ while true do
 		if apagaoPorLikes then evento, apagaoPorLikes = "apagao", false end
 		Fx:FireAllClients("chegada", { rig = rig })
 		andar(rig, Config.MARCA)
+		if not entradas[rig] and humanoEsperando() then
+			dispensar(rig) -- alguém comentou enquanto o andarilho andava até a janela
+			continue
+		end
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
 		if evento == "pergunta" then
 			-- PERGUNTA DE SEGURANÇA: a faixa pergunta, o visitante responde besteira

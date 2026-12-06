@@ -83,16 +83,19 @@ if (FAKE) {
   // SIGN_API_KEY (EulerStream, grátis) só é preciso se a conexão reclamar de limite/assinatura
   const conexao = new TikTokLiveConnection(TIKTOK_USER, { enableExtendedGiftInfo: false, signApiKey: process.env.SIGN_API_KEY || undefined });
 
-  conexao.on(WebcastEvent.CHAT, (d) => publicar({ type: "chat", tiktokUser: d.user?.uniqueId, text: d.comment }));
-  conexao.on(WebcastEvent.LIKE, (d) => publicar({ type: "like", tiktokUser: d.user?.uniqueId, likeCount: d.likeCount }));
+  // lib 2.x usa o proto v3: @ = user.displayId, texto = content, likes = count, presente = gift.*; o "||" cobre o formato antigo
+  const arroba = (d) => d.user?.displayId || d.user?.uniqueId;
+  conexao.on(WebcastEvent.CHAT, (d) => publicar({ type: "chat", tiktokUser: arroba(d), text: d.content ?? d.comment }));
+  conexao.on(WebcastEvent.LIKE, (d) => publicar({ type: "like", tiktokUser: arroba(d), likeCount: d.count ?? d.likeCount }));
   conexao.on(WebcastEvent.SOCIAL, (d) => {
-    if (String(d.displayType || "").includes("follow")) publicar({ type: "follow", tiktokUser: d.user?.uniqueId });
+    if (String(d.common?.displayText?.key || d.displayType || "").includes("follow")) publicar({ type: "follow", tiktokUser: arroba(d) });
   });
   conexao.on(WebcastEvent.GIFT, (d) => {
+    const gift = d.gift || d.giftDetails || {};
     // combo só conta no fim (repeatEnd), com o total
-    if (d.giftDetails?.giftType === 1 && !d.repeatEnd) return;
-    const coins = (d.giftDetails?.diamondCount || 0) * (d.repeatCount || 1);
-    publicar({ type: "gift", tiktokUser: d.user?.uniqueId, coins });
+    if ((gift.type ?? gift.giftType) === 1 && !d.repeatEnd) return;
+    const coins = (gift.diamondCount || 0) * (d.repeatCount || 1);
+    publicar({ type: "gift", tiktokUser: arroba(d), coins });
   });
 
   // reconexão pra sempre: 5 s, 10 s, 30 s, depois a cada 60 s
