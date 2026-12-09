@@ -25,8 +25,18 @@ local function simular(aoEvento: (Evento) -> ())
 			return
 		end
 		local quem = "sim_" .. rng:NextInteger(1, 25)
-		if rng:NextNumber() < 0.12 then
-			aoEvento({ type = "gift", tiktokUser = quem, coins = 1 })
+		local r = rng:NextNumber()
+		if r < 0.12 then
+			local moedas = { 1, 1, 1, 5, 30, 99, 500 }
+			aoEvento({ type = "gift", tiktokUser = quem, coins = moedas[rng:NextInteger(1, #moedas)] })
+		elseif r < 0.3 then
+			aoEvento({ type = "like", tiktokUser = quem, likeCount = rng:NextInteger(5, 60) })
+		elseif r < 0.35 then
+			aoEvento({ type = "follow", tiktokUser = quem })
+		elseif r < 0.55 then
+			-- comandos e votos (testa DANÇA/PULA e a VOTAÇÃO DO CHAT)
+			local cmds = { "dança", "pula", "h", "v", "H", "humano" }
+			aoEvento({ type = "chat", tiktokUser = quem, text = cmds[rng:NextInteger(1, #cmds)] })
 		else
 			aoEvento({ type = "chat", tiktokUser = quem, text = textos[rng:NextInteger(1, #textos)] })
 		end

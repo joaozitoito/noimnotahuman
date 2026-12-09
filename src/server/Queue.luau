@@ -47,7 +47,7 @@ local function nova(user: string, vip: boolean): Entrada
 end
 
 -- VIP entra depois dos outros VIPs; normal entra no fim. Cheia: sai o não-VIP mais antigo.
-local function inserir(e: Entrada)
+local function inserir(e: Entrada): number?
 	if #pendentes >= Config.FILA_MAX then
 		for i, p in pendentes do
 			if not p.vip then
@@ -57,7 +57,7 @@ local function inserir(e: Entrada)
 				break
 			end
 		end
-		if #pendentes >= Config.FILA_MAX then return end -- só VIPs: espera
+		if #pendentes >= Config.FILA_MAX then return nil end -- só VIPs: espera
 	end
 	local pos = #pendentes + 1
 	if e.vip then
@@ -67,6 +67,7 @@ local function inserir(e: Entrada)
 	table.insert(pendentes, pos, e)
 	presentes[e.tiktokUser] = true
 	ativos[e.tiktokUser] = e
+	return pos
 end
 
 local function tirarDaReserva(user: string): boolean
@@ -79,11 +80,15 @@ local function tirarDaReserva(user: string): boolean
 	return false
 end
 
--- comentário: tenta o nick, vincula e entra (uma vez só, respeitando o cooldown)
-function Queue.comentar(user: string, texto: string)
-	if user == "" then return end
+-- palavras do chat que são comando/voto, não nick (não vira avatar de um "danca" qualquer do Roblox)
+local RESERVADAS = { danca = true, ["dança"] = true, pula = true, h = true, v = true, humano = true, visitante = true }
+
+-- comentário: tenta o nick, vincula e entra (uma vez só, respeitando o cooldown).
+-- Devolve o lugar na fila quando a pessoa acabou de entrar (pro mural "entrou na fila").
+function Queue.comentar(user: string, texto: string): number?
+	if user == "" then return nil end
 	local t = (texto or ""):match("^%s*(.-)%s*$"):gsub("^@", "")
-	if Queue.pareceNick(t) then
+	if Queue.pareceNick(t) and not RESERVADAS[t:lower()] then
 		local r = resolver(t)
 		if r then
 			vinculo[user] = r
@@ -97,17 +102,17 @@ function Queue.comentar(user: string, texto: string)
 			end
 		end
 	end
-	if presentes[user] then return end
+	if presentes[user] then return nil end
 	if cooldown[user] and os.clock() < cooldown[user] then
 		for _, p in reserva do
-			if p.tiktokUser == user then return end -- já está na reserva: mantém o lugar
+			if p.tiktokUser == user then return nil end -- já está na reserva: mantém o lugar
 		end
 		if #reserva >= Config.FILA_MAX then table.remove(reserva, 1) end
 		table.insert(reserva, nova(user, false))
-		return
+		return nil
 	end
 	tirarDaReserva(user)
-	inserir(nova(user, false))
+	return inserir(nova(user, false))
 end
 
 -- presente: fura a fila e soma as moedas (os efeitos por valor ficam no ciclo, Config.PRESENTE_*)

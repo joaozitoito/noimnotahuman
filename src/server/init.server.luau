@@ -279,9 +279,9 @@ local function novoVisitante(entrada: Queue.Entrada?, nascerEm: Vector3?): Model
 end
 
 -- ragdoll reaproveitado do ragdoll-downhill-simulator (RagdollPhysics) + impulso pro quintal
-local function arremessar(rig: Model)
+local function arremessar(rig: Model, forca: number?)
 	RagdollPhysics.Setup(rig).SetActive(true)
-	local f = Config.FORCA_VOO
+	local f = Config.FORCA_VOO * (forca or 1)
 	rig.PrimaryPart.AssemblyLinearVelocity = Vector3.new(f.X * (rng:NextNumber() < 0.5 and -1 or 1), f.Y, f.Z)
 	-- gira feito hélice (goofy)
 	rig.PrimaryPart.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-30, 30), rng:NextNumber(-20, 20), rng:NextNumber(-30, 30))
@@ -386,17 +386,107 @@ avancarFila()
 
 -- eventos da live (ou do simulador do Studio)
 local curtidas, apagaoPorLikes = 0, false
+local hype, caos = 0, 0 -- barra de HYPE (moedas) e quantos visitantes ainda vêm com evento garantido
+local votacao: { h: number, v: number, quem: { [string]: boolean } }? = nil
+local comandoLivre = 0
+
+-- o avatar de quem é esse @ do TikTok, se já está andando na trilha
+local function rigDe(user: string): Model?
+	for _, r in fila do
+		local e = entradas[r]
+		if e and e.tiktokUser == user then return r end
+	end
+	return nil
+end
+
+-- a fila inteira obedece: "danca" ou "pula"
+local function filaFaz(acao: string)
+	for _, r in fila do
+		if not r.Parent then continue end
+		if acao == "danca" then
+			animar(r, sortear(Config.ANIM_DANCAS), 3)
+		else
+			local hum = r:FindFirstChildOfClass("Humanoid")
+			if hum then hum.Jump = true end
+		end
+	end
+end
+
+-- mural na tela (cliente): @ passa pelo filtro antes
+local function mural(user: string, resto: string)
+	task.spawn(function()
+		Fx:FireAllClients("mural", { texto = "@" .. filtrar(user) .. resto })
+	end)
+end
+
 Bridge.iniciar(function(e)
+	local user = e.tiktokUser or ""
 	if e.type == "chat" then
-		Queue.comentar(e.tiktokUser, e.text or "")
+		local texto = (e.text or ""):lower():match("^%s*(.-)%s*$") or ""
+		-- VOTAÇÃO DO CHAT: um voto por @
+		if votacao and user ~= "" and not votacao.quem[user] then
+			local voto = (texto == "h" or texto == "humano") and "h" or ((texto == "v" or texto == "visitante") and "v" or nil)
+			if voto then
+				votacao.quem[user] = true
+				votacao[voto] += 1
+			end
+		end
+		-- comandos: qualquer um manda, a fila obedece (com respiro pra não virar bagunça parada)
+		local cmd = (texto:match("^danca") or texto:match("^dança")) and "danca" or (texto:match("^pula") and "pula" or nil)
+		if cmd and os.clock() >= comandoLivre then
+			comandoLivre = os.clock() + Config.COMANDO_ESPERA
+			filaFaz(cmd)
+			mural(user, cmd == "danca" and " mandou a fila DANÇAR 💃" or " mandou a fila PULAR 🦘")
+		end
+		local pos = Queue.comentar(user, e.text or "")
+		if pos then mural(user, " entrou na fila (#" .. (#fila + pos) .. ")") end
 	elseif e.type == "gift" then
-		Queue.presente(e.tiktokUser, e.coins or 0)
-		local nome = filtrar(e.tiktokUser or "")
-		Fx:FireAllClients("presente", { quem = "@" .. nome, moedas = e.coins or 0 })
+		local moedas = e.coins or 0
+		Queue.presente(user, moedas)
+		hype += moedas
+		task.spawn(function()
+			Fx:FireAllClients("presente", { quem = "@" .. filtrar(user), moedas = moedas })
+		end)
+		-- quem mandou já está na trilha: dança o passinho e brilha
+		local r = rigDe(user)
+		if r then
+			animar(r, Config.ANIM_APROVADO, 3)
+			Fx:FireAllClients("brilho", { rig = r })
+		end
+		if moedas >= Config.PRESENTE_TERREMOTO then
+			Fx:FireAllClients("terremoto", {})
+			filaFaz("pula")
+		end
+		if moedas >= Config.PRESENTE_CHUVA then Fx:FireAllClients("chuva", { preco = moedas }) end
 	elseif e.type == "like" then
 		local antes = curtidas
 		curtidas += e.likeCount or 0
 		if curtidas // Config.LIKES_APAGAO > antes // Config.LIKES_APAGAO then apagaoPorLikes = true end
+	elseif e.type == "follow" then
+		mural(user, " seguiu! ⭐")
+	end
+end)
+
+-- medidores na tela (curtidas até o apagão, HYPE, votos); manda sempre: quem entra no meio (anti-AFK) já recebe
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		hype = math.max(hype - Config.HYPE_CAI * 0.5, 0)
+		if hype >= Config.HYPE_META then
+			hype = 0
+			caos = Config.CAOS_VISITANTES
+			Fx:FireAllClients("evento", { nome = "🔥 MODO CAOS! 🔥", texto = "o hype estourou: evento em todo mundo" })
+			Fx:FireAllClients("terremoto", {})
+			filaFaz("danca")
+		end
+		Fx:FireAllClients("medidores", {
+			curtidas = curtidas % Config.LIKES_APAGAO,
+			metaCurtidas = Config.LIKES_APAGAO,
+			hype = hype,
+			metaHype = Config.HYPE_META,
+			caos = caos,
+			votos = votacao and { h = votacao.h, v = votacao.v } or nil,
+		})
 	end
 end)
 
@@ -425,10 +515,12 @@ sincronizarFila()
 task.wait(1)
 
 -- eventos aleatórios do ciclo (Config.EVENTO_CHANCE); o cliente mostra a faixa e os efeitos
-local EVENTOS = { "pergunta", "apagao", "maluca", "furafila" }
+local EVENTOS = { "pergunta", "apagao", "maluca", "furafila", "votacao", "votacao", "gigante", "mini", "festa", "turbo" }
 local ultimoEvento
 local function sortearEvento(): string?
-	if rng:NextNumber() >= Config.EVENTO_CHANCE then return nil end
+	local emCaos = caos > 0
+	if emCaos then caos -= 1 end
+	if not emCaos and rng:NextNumber() >= Config.EVENTO_CHANCE then return nil end
 	local e
 	repeat e = sortear(EVENTOS) until e ~= ultimoEvento
 	ultimoEvento = e
@@ -444,6 +536,19 @@ local function furaFila()
 	andar(f, Config.MARCA + Vector3.new(-5, 0, -3))
 	if f.Parent then arremessar(f) end
 	task.delay(Config.SUMIR_DEPOIS + 5, function() laudos[f], entradas[f] = nil, nil end)
+end
+
+-- GIGANTE / TAMANHO DE BOLSO: cresce ou encolhe na frente da janela (os pés ficam no chão)
+local function mudarTamanho(rig: Model, alvo: number)
+	local antes = 1
+	for i = 1, 12 do
+		if not rig.Parent then return end
+		local s = 1 + (alvo - 1) * i / 12
+		rig:ScaleTo(s)
+		rig:PivotTo(rig:GetPivot() + Vector3.new(0, (s - antes) * 3, 0)) -- quadril fica ~3 studs acima do chão
+		antes = s
+		task.wait(0.04)
+	end
 end
 
 -- andarilho desiste e volta pro fundo (tem gente da live esperando)
@@ -481,6 +586,13 @@ while true do
 			continue
 		end
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
+		if evento == "gigante" then
+			Fx:FireAllClients("evento", { nome = "VISITANTE GIGANTE!", texto = "humano desse tamanho? sei não" })
+			mudarTamanho(rig, Config.ESCALA_GIGANTE)
+		elseif evento == "mini" then
+			Fx:FireAllClients("evento", { nome = "TAMANHO DE BOLSO!", texto = "alguém encolheu o visitante" })
+			mudarTamanho(rig, Config.ESCALA_MINI)
+		end
 		if evento == "pergunta" then
 			-- PERGUNTA DE SEGURANÇA: a faixa pergunta, o visitante responde besteira
 			local q = sortear(Config.PERGUNTAS)
@@ -515,12 +627,35 @@ while true do
 
 		Fx:FireAllClients("laudo", laudo)
 		if evento == "furafila" then task.spawn(furaFila) end
+		if evento == "festa" then
+			-- FESTA NA FILA: luz de balada e todo mundo dança junto
+			Fx:FireAllClients("evento", { nome = "FESTA NA FILA!", texto = "solta o som, porteiro" })
+			Fx:FireAllClients("festa", { dur = Config.TEMPO_INSPECAO + 1 })
+			filaFaz("danca")
+		end
 		-- enquanto é inspecionado: olha em volta (mais comum), acena, aponta ou ri de nervoso
 		animar(rig, sortear({ Config.ANIM_OLHAR, Config.ANIM_OLHAR, Config.ANIM_TCHAU, Config.ANIM_APONTAR, Config.ANIM_RIR }), Config.TEMPO_INSPECAO)
 		task.wait(Config.TEMPO_INSPECAO)
 
 		-- roleta: zona HUMANO = [0, chance]; o ponteiro para no resultado já decidido
 		local c = laudo.chance
+		if evento == "votacao" then
+			-- VOTAÇÃO DO CHAT: H ou V decide (empate ou ninguém votou = fica o laudo; presente garantido continua garantido)
+			votacao = { h = 0, v = 0, quem = {} }
+			Fx:FireAllClients("evento", { nome = "VOTAÇÃO DO CHAT!", texto = "comenta H = humano · V = visitante" })
+			Fx:FireAllClients("votacao", { tempo = Config.VOTO_TEMPO })
+			animar(rig, Config.ANIM_OLHAR, Config.VOTO_TEMPO)
+			task.wait(Config.VOTO_TEMPO)
+			local h, v = votacao.h, votacao.v
+			votacao = nil
+			Fx:FireAllClients("votacao", { fim = true, h = h, v = v })
+			if h + v > 0 then
+				c = math.clamp(h / (h + v), 0.05, 0.95)
+				aprovado = moedas >= Config.PRESENTE_GARANTIDO or h > v or (h == v and aprovado)
+			end
+		elseif evento == "turbo" then
+			Fx:FireAllClients("evento", { nome = "LANÇAMENTO TURBO!", texto = "se reprovar, vai pra lua" })
+		end
 		local alvo
 		local quase = rng:NextNumber() < Config.CHANCE_QUASE
 		if aprovado then
@@ -559,7 +694,7 @@ while true do
 			-- o próximo da fila ri da cara dele
 			if fila[1] then animar(fila[1], Config.ANIM_RIR, 2) end
 			task.wait(Config.FREEZE) -- freeze frame: segura um instante antes do impulso
-			arremessar(rig)
+			arremessar(rig, evento == "turbo" and Config.TURBO_VOO or nil)
 		end
 		task.wait(Config.TEMPO_VEREDITO)
 	end

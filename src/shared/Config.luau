@@ -69,7 +69,7 @@ return {
 	CTA_INTERVALO = 90, -- de tanto em tanto tempo o porteiro chama o chat (nick / presente)
 
 	-- eventos aleatórios pra o ciclo não ser sempre igual (nunca o mesmo duas vezes seguidas)
-	EVENTO_CHANCE = 0.35,
+	EVENTO_CHANCE = 0.5,
 	TEMPO_APAGAO = 1.8, -- luz cai antes do veredito
 	EXTRA_MALUCA = 1.6, -- roleta maluca gira mais e dá ré
 	PERGUNTAS = {
@@ -78,6 +78,29 @@ return {
 		{ p = "QUAL SEU NOME?", r = { "humano", "esqueci", "o mesmo de ontem" } },
 		{ p = "QUE DIA É HOJE?", r = { "terça de 1987", "dia de pizza", "ontem" } },
 		{ p = "O QUE VOCÊ COME?", r = { "pilha", "gente", "arroz e parafuso" } },
+	},
+
+	-- eventos novos (update de interação)
+	ESCALA_GIGANTE = 1.7,
+	ESCALA_MINI = 0.45,
+	TURBO_VOO = 2.2, -- LANÇAMENTO TURBO: reprovado voa tantas vezes mais forte
+	VOTO_TEMPO = 9, -- VOTAÇÃO DO CHAT: segundos pra comentar H ou V (o comentário do TikTok chega com atraso)
+
+	-- reação na hora a cada presente (moedas do presente, não somadas)
+	PRESENTE_TERREMOTO = 30, -- tela treme e a fila pula
+	PRESENTE_CHUVA = 500, -- chuva de ouro na hora
+	-- barra de HYPE: moedas enchem, cai devagar; cheia = MODO CAOS (evento em todo visitante)
+	HYPE_META = 150,
+	HYPE_CAI = 1, -- moedas por segundo que a barra perde
+	CAOS_VISITANTES = 3,
+
+	-- comandos do chat (qualquer um manda; a fila obedece no máximo a cada COMANDO_ESPERA s)
+	COMANDO_ESPERA = 4,
+	DICAS = { -- rodam embaixo do mural da fila
+		"comenta seu NICK do Roblox pra entrar na fila",
+		"comenta DANÇA ou PULA e a fila obedece",
+		"🎁 presente = fura-fila e roleta maluca",
+		"❤️ curtidas enchem a barra do APAGÃO",
 	},
 
 	-- fila vazia: andarilhos (UserIds conhecidos); falhou carregar = avatar padrão

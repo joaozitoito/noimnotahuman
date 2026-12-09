@@ -769,8 +769,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		return
 	end
 	if tipo == "presente" then
-		mostrarEvento({ nome = "🎁 PRESENTE!", texto = dados.quem .. " · " .. dados.moedas .. " moedas" })
-		tocar("caixa")
+		tocar("caixa") -- a faixa grande do presente é do Live.client
 		falar("presente")
 		return
 	end

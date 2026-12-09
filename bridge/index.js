@@ -66,12 +66,13 @@ setInterval(() => {
 
 // --- origem dos eventos ---
 if (FAKE) {
-  const nicks = ["Roblox", "builderman", "rafaelcpret", "kkkkk entra eu", "nick_que_nao_existe_123", "Shedletsky", "@stickmasterluke", "oi"];
+  const nicks = ["Roblox", "builderman", "rafaelcpret", "kkkkk entra eu", "nick_que_nao_existe_123", "Shedletsky", "@stickmasterluke", "oi", "dança", "pula", "h", "v"];
   const quem = () => "fake_" + Math.floor(Math.random() * 40);
   setInterval(() => {
     const r = Math.random();
     if (r < 0.75) publicar({ type: "chat", tiktokUser: quem(), text: nicks[Math.floor(Math.random() * nicks.length)] });
     else if (r < 0.9) publicar({ type: "like", tiktokUser: quem(), likeCount: 1 + Math.floor(Math.random() * 15) });
+    else if (r < 0.93) publicar({ type: "follow", tiktokUser: quem() });
     else publicar({ type: "gift", tiktokUser: quem(), coins: [1, 1, 5, 10, 99, 1000][Math.floor(Math.random() * 6)] });
   }, 1500);
 } else {

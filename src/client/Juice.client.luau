@@ -287,7 +287,12 @@ local function estrelinha()
 end
 
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
-	if tipo == "scan" then
+	if tipo == "chuva" then
+		-- presente grande: chuva de ouro na hora, fora do ciclo
+		piscar(Color3.fromRGB(255, 220, 90), 0.4, 0.6)
+		chuvaDeDinheiro(math.max(dados.preco or 0, 1500))
+		confete()
+	elseif tipo == "scan" then
 		task.spawn(scan, dados.rig)
 	elseif tipo == "laudo" then
 		-- inspeção: luz falha e a câmera aproxima devagar (zoom digital)
