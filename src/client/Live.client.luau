@@ -147,6 +147,85 @@ task.spawn(function()
 	end
 end)
 
+-- ===== tabelinha de presentes (rodapé, abaixo da roleta) =====
+-- entra deslizando a cada TABELA_CADA s e fica TABELA_DUR s; valores lidos do Config pra nunca desatualizar
+local TABELA_CADA, TABELA_DUR = 40, 8
+local tabela = caixa(area, UDim2.fromScale(0.5, 1.2), UDim2.fromScale(0.92, 0.112))
+tabela.AnchorPoint = Vector2.new(0.5, 1)
+tabela.BackgroundTransparency = 0.12
+tabela.ZIndex = 25
+do
+	local aro = Instance.new("UIStroke")
+	aro.Color = OURO
+	aro.Thickness = 2
+	aro.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	aro.Parent = tabela
+	local c = tabela:FindFirstChildOfClass("UICorner")
+	if c then c.CornerRadius = UDim.new(0.12, 0) end
+end
+local titulo = texto(tabela, UDim2.fromScale(0.25, -0.16), UDim2.fromScale(0.5, 0.2), OURO)
+titulo.Text = "🎁 MANDA PRESENTE 🎁"
+titulo.ZIndex = 27
+local itensTabela = {
+	{ 1, "⏩", "FURA-FILA" },
+	{ Config.PRESENTE_MALUCA, "🎡", "MALUCA" },
+	{ Config.PRESENTE_DRONE, "🚁", "DRONE" },
+	{ Config.PRESENTE_UFO, "🛸", "UFO" },
+	{ Config.PRESENTE_TERREMOTO, "🌋", "TREME" },
+	{ Config.PRESENTE_METEORO, "☄️", "METEORO" },
+	{ Config.PRESENTE_GARANTIDO, "✅", "PASSA" },
+	{ Config.PRESENTE_ROLO, "🚧", "ROLO" },
+	{ Config.PRESENTE_CATAPULTA, "🎯", "CATAPULTA" },
+	{ Config.PRESENTE_FOGUETE, "🚀", "FOGUETE" },
+	{ Config.PRESENTE_CHUVA, "🌟", "CINEMA" },
+	{ Config.LIKES_APAGAO, "❤️", "APAGÃO", true }, -- curtidas, não moedas
+}
+local COLS = 4
+local linhasTabela = math.ceil(#itensTabela / COLS)
+for i, it in itensTabela do
+	local col, lin = (i - 1) % COLS, (i - 1) // COLS
+	local cel = Instance.new("Frame")
+	cel.BackgroundTransparency = 1
+	cel.Position = UDim2.fromScale(0.015 + col * 0.2425, 0.1 + lin * (0.84 / linhasTabela))
+	cel.Size = UDim2.fromScale(0.235, 0.84 / linhasTabela - 0.04)
+	cel.ZIndex = 26
+	cel.Parent = tabela
+	-- selo amarelo com o valor
+	local selo = Instance.new("TextLabel")
+	selo.BackgroundColor3 = it[4] and ROSA or OURO
+	selo.BorderSizePixel = 0
+	selo.Size = UDim2.fromScale(0.34, 1)
+	selo.Font = Enum.Font.GothamBlack
+	selo.TextScaled = true
+	selo.TextColor3 = FUNDO
+	selo.Text = it[4] and ("❤" .. it[1]) or tostring(it[1])
+	selo.ZIndex = 27
+	local sc = Instance.new("UICorner")
+	sc.CornerRadius = UDim.new(0.35, 0)
+	sc.Parent = selo
+	selo.Parent = cel
+	local nome = texto(cel, UDim2.fromScale(0.37, 0.05), UDim2.fromScale(0.63, 0.9), Color3.new(1, 1, 1))
+	nome.TextXAlignment = Enum.TextXAlignment.Left
+	nome.Text = it[2] .. " " .. it[3]
+	nome.ZIndex = 27
+end
+local tabelaFora = UDim2.fromScale(0.5, 1.2)
+local tabelaDentro = UDim2.fromScale(0.5, 0.985)
+local cinematicaAte = 0 -- presente caro: a cinemática toma a tela, a tabela não entra
+local roletaAte = 0 -- a roleta desce até perto do rodapé: a tabela sai enquanto ela gira
+task.spawn(function()
+	task.wait(12)
+	while true do
+		-- espera um momento livre (sem cinemática nem roleta) e fica TABELA_DUR, saindo antes se a roleta vier
+		while os.clock() < cinematicaAte or os.clock() < roletaAte do task.wait(0.5) end
+		tween(tabela, 0.45, { Position = tabelaDentro }, Enum.EasingStyle.Back)
+		local fim = os.clock() + TABELA_DUR
+		while os.clock() < fim and os.clock() >= roletaAte and os.clock() >= cinematicaAte do task.wait(0.2) end
+		tween(tabela, 0.35, { Position = tabelaFora })
+		task.wait(TABELA_CADA)
+	end
+end)
+
 -- ===== faixa grande de presente (centro), uma de cada vez =====
 local faixa = caixa(area, UDim2.fromScale(0.5, 0.475), UDim2.fromScale(0.84, 0.095)) -- abaixo da faixa de evento (0.355), sem encavalar
 faixa.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -285,8 +364,17 @@ end
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
+	if tipo == "roleta" then
+		roletaAte = os.clock() + Config.TEMPO_ROLETA + Config.EXTRA_MALUCA + 2.5
+	elseif tipo == "veredito" then
+		roletaAte = os.clock() + 2 -- a roda ainda some uns 2 s depois do resultado
+	end
 	if tipo == "presente" then
-		if (dados.moedas or 0) >= Config.CINEMATICA_NIVEIS[1].min then return end -- presente caro tem cinemática própria (Cinematica.client)
+		if (dados.moedas or 0) >= Config.CINEMATICA_NIVEIS[1].min then
+			cinematicaAte = os.clock() + 15
+			tween(tabela, 0.2, { Position = tabelaFora })
+			return
+		end -- presente caro tem cinemática própria (Cinematica.client)
 		if #filaPresentes < 6 then table.insert(filaPresentes, dados) end -- chuva de rosas: não atrasa minutos
 		task.spawn(proximoPresente)
 	elseif tipo == "mural" then
