@@ -285,6 +285,7 @@ gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 	if tipo == "presente" then
+		if (dados.moedas or 0) >= Config.CINEMATICA_NIVEIS[1].min then return end -- presente caro tem cinemática própria (Cinematica.client)
 		if #filaPresentes < 6 then table.insert(filaPresentes, dados) end -- chuva de rosas: não atrasa minutos
 		task.spawn(proximoPresente)
 	elseif tipo == "mural" then

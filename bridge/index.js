@@ -100,7 +100,7 @@ if (FAKE) {
     // combo só conta no fim (repeatEnd), com o total
     if ((gift.type ?? gift.giftType) === 1 && !d.repeatEnd) return;
     const coins = (gift.diamondCount || 0) * (d.repeatCount || 1);
-    publicar({ type: "gift", tiktokUser: arroba(d), coins });
+    publicar({ type: "gift", tiktokUser: arroba(d), coins, giftName: String(gift.name || gift.giftName || d.giftName || "") });
   });
 
   // reconexão pra sempre: 5 s, 10 s, 30 s, depois a cada 60 s

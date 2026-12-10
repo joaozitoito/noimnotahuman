@@ -531,7 +531,7 @@ Bridge.iniciar(function(e)
 		Queue.presente(user, moedas)
 		hype += moedas
 		task.spawn(function()
-			Fx:FireAllClients("presente", { quem = "@" .. filtrar(user), moedas = moedas })
+			Fx:FireAllClients("presente", { quem = "@" .. filtrar(user), moedas = moedas, nome = e.giftName })
 		end)
 		-- quem mandou já está na trilha: dança o passinho e brilha
 		local r = rigDe(user)

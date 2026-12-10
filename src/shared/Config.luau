@@ -91,6 +91,13 @@ return {
 	PRESENTE_CHUVA = 500, -- chuva de ouro na hora
 	PRESENTE_UFO = 20, -- UFO abduz quem está na janela e quem mandou rouba a vez
 	PRESENTE_ROLO = 100, -- ROLO COMPRESSOR atropela a fila inteira
+	-- presente caro (um só, não somado) toca cinemática dedicada; cada degrau = mais longa e mais exagerada
+	CINEMATICA_NIVEIS = {
+		{ min = 500, dur = 6 },
+		{ min = 1000, dur = 8 }, -- Galáxia
+		{ min = 5000, dur = 10 },
+		{ min = 20000, dur = 13 }, -- Leão, Universo
+	},
 	-- barra de HYPE: moedas enchem, cai devagar; cheia = MODO CAOS (evento em todo visitante)
 	HYPE_META = 150,
 	HYPE_CAI = 1, -- moedas por segundo que a barra perde

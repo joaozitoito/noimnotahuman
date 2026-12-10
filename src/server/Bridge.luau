@@ -11,7 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local Bridge = {}
 
-type Evento = { id: number?, type: string, tiktokUser: string, text: string?, coins: number?, likeCount: number? }
+type Evento = { id: number?, type: string, tiktokUser: string, text: string?, coins: number?, giftName: string?, likeCount: number? }
 
 local function simular(aoEvento: (Evento) -> ())
 	local rng = Random.new()
@@ -27,8 +27,9 @@ local function simular(aoEvento: (Evento) -> ())
 		local quem = "sim_" .. rng:NextInteger(1, 25)
 		local r = rng:NextNumber()
 		if r < 0.12 then
-			local moedas = { 1, 1, 1, 5, 30, 99, 500 }
-			aoEvento({ type = "gift", tiktokUser = quem, coins = moedas[rng:NextInteger(1, #moedas)] })
+			local presentes = { { 1, "Rose" }, { 1, "Rose" }, { 1, "TikTok" }, { 5, "Finger Heart" }, { 30, "Doughnut" }, { 99, "Paper Crane" }, { 500, "Money Gun" }, { 1000, "Galaxy" }, { 29999, "Lion" } }
+			local p = presentes[rng:NextInteger(1, #presentes)]
+			aoEvento({ type = "gift", tiktokUser = quem, coins = p[1], giftName = p[2] })
 		elseif r < 0.3 then
 			aoEvento({ type = "like", tiktokUser = quem, likeCount = rng:NextInteger(5, 60) })
 		elseif r < 0.35 then
