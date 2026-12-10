@@ -658,6 +658,15 @@ local function baseDe(obj: PVInstance): number
 	return obj:GetPivot().Y - (bb.Y - tam.Y / 2)
 end
 
+-- altura do chão embaixo de um ponto (terreno ou plataforma), ignorando os visitantes
+local function chaoEm(pos: Vector3): number
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { pasta }
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local r = workspace:Raycast(pos + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+	return r and r.Position.Y or Config.MARCA.Y - 3
+end
+
 -- BIGORNA: cai do céu na cabeça, o visitante vira panqueca (achata e alarga), fica um instante esmagado,
 -- volta ao normal num pulo e sai voando. A câmera faz um plano médio de frente pra ver a queda inteira.
 local function bigorna(rig: Model, copia: boolean?)
@@ -706,7 +715,7 @@ local function bigorna(rig: Model, copia: boolean?)
 		local _, sz = rig:GetBoundingBox()
 		local cf = rig:GetBoundingBox()
 		-- pés no chão: o corpo encolheu pro centro, desce até encostar
-		local chao = Config.MARCA.Y - 3
+		local chao = chaoEm(hrp.Position)
 		rig:PivotTo(rig:GetPivot() - Vector3.new(0, (cf.Y - sz.Y / 2) - chao, 0))
 		obj:PivotTo(acima(0))
 	end
@@ -732,6 +741,159 @@ local function bigorna(rig: Model, copia: boolean?)
 		task.wait()
 	end
 	Debris:AddItem(obj, 1.5)
+end
+
+-- gira uma peça em volta de uma dobradiça no mundo (o pivot das peças do FBX vem girado, então usa o CFrame)
+local function girarEm(peca: BasePart, cf0: CFrame, dobradica: Vector3, giro: CFrame)
+	peca.CFrame = CFrame.new(dobradica) * giro * CFrame.new(-dobradica) * cf0
+end
+
+-- ALÇAPÃO: surge no chão embaixo dele, as tampas abrem pra dentro e ele despenca. Um fundo preto dentro da
+-- moldura faz o buraco (o chão do mapa não muda) e o chão esconde ele caindo.
+local function alcapao(rig: Model, copia: boolean?)
+	local hrp = rig.PrimaryPart :: BasePart
+	local obj = Modelos.clonar("Alcapao")
+	local y = chaoEm(hrp.Position) + 0.06
+	local centro = CFrame.new(hrp.Position.X, y, hrp.Position.Z) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0)
+	local tampas = {}
+	local fundo = peca(Enum.PartType.Block, Vector3.new(6.2, 0.05, 6.2), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+	fundo.CFrame = centro * CFrame.new(0, -0.02, 0)
+	fundo.Transparency = 1
+	if obj then
+		obj:PivotTo(centro)
+		local buraco = obj:FindFirstChild("Buraco") :: BasePart?
+		if buraco then buraco.Transparency = 1 end -- fica embaixo da terra; o fundo preto faz o papel
+		for nome, lado in { TampaDir = -1, TampaEsq = 1 } do
+			local t = obj:FindFirstChild(nome) :: BasePart?
+			if t then table.insert(tampas, { t, t.CFrame, (centro * CFrame.new(3 * lado, 0, 0)).Position, lado }) end
+		end
+		obj.Parent = workspace
+	end
+	fundo.Parent = workspace
+	if not copia then
+		Fx:FireAllClients("foco", { rig = rig, dur = 2 })
+		Fx:FireAllClients("evento", { nome = "ALÇAPÃO!", texto = "cuidado onde pisa" })
+	end
+	balao(rig, "ué, que barulho é esse?", 1.5)
+	task.wait(0.5)
+	-- abre as tampas pra baixo (cada uma gira na borda de fora)
+	fundo.Transparency = 0
+	local eixo = centro.Rotation
+	local t0 = os.clock()
+	while os.clock() - t0 < 0.22 do
+		local k = (os.clock() - t0) / 0.22
+		for _, tp in tampas do
+			girarEm(tp[1] :: BasePart, tp[2] :: CFrame, tp[3] :: Vector3, eixo * CFrame.Angles(0, 0, -(tp[4] :: number) * k * math.rad(100)) * eixo:Inverse())
+		end
+		task.wait()
+	end
+	for _, tp in tampas do
+		girarEm(tp[1] :: BasePart, tp[2] :: CFrame, tp[3] :: Vector3, eixo * CFrame.Angles(0, 0, -(tp[4] :: number) * math.rad(100)) * eixo:Inverse())
+	end
+	-- um instante parado no ar (desenho animado), olha pra baixo e despenca
+	if rig.Parent then
+		hrp.Anchored = true
+		animar(rig, Config.ANIM_RIR, 1)
+		task.wait(0.35)
+		local de = rig:GetPivot()
+		t0 = os.clock()
+		while rig.Parent and os.clock() - t0 < 0.55 do
+			local t = os.clock() - t0
+			rig:PivotTo(de - Vector3.new(0, 26 * t * t + 2 * t, 0))
+			task.wait()
+		end
+		rig:Destroy()
+	end
+	if not copia then Fx:FireAllClients("terremoto", {}) end
+	task.wait(0.4)
+	-- fecha e some
+	for _, tp in tampas do (tp[1] :: BasePart).CFrame = tp[2] :: CFrame end
+	fundo:Destroy()
+	if obj then Debris:AddItem(obj, 0.8) end
+end
+
+-- CATAPULTA: surge atrás dele, ele vai parar na concha, o braço gira e lança ele pro quintal
+local function catapulta(rig: Model, copia: boolean?)
+	local hrp = rig.PrimaryPart :: BasePart
+	local obj = Modelos.clonar("Catapulta")
+	local p = hrp.Position
+	local chao = chaoEm(p)
+	-- virada 180°: a concha (fica no -Z do modelo) aponta pro visitante e o braço joga pro quintal (-Z)
+	local base = CFrame.new(p.X, chao, p.Z - 4.2) * CFrame.Angles(0, math.pi, 0)
+	local braco: BasePart? = obj and obj:FindFirstChild("Braco") :: BasePart?
+	if not obj or not braco then
+		arremessar(rig) -- sem o modelo: sai voando do jeito de sempre
+		return
+	end
+	obj:PivotTo(base * CFrame.new(0, -6, 0))
+	obj.Parent = workspace
+	if not copia then
+		Fx:FireAllClients("foco", { rig = rig, dur = 2.6 })
+		Fx:FireAllClients("evento", { nome = "CATAPULTA!", texto = "voo só de ida pro quintal" })
+	end
+	-- sobe do chão atrás dele
+	local t0 = os.clock()
+	while os.clock() - t0 < 0.35 do
+		obj:PivotTo(base * CFrame.new(0, -6 * (1 - suave((os.clock() - t0) / 0.35)), 0))
+		task.wait()
+	end
+	obj:PivotTo(base)
+	-- ele pula pra concha (ponta do braço) e fica preso no braço até soltar
+	local cf0 = braco.CFrame
+	local dobradica = (base * CFrame.new(0, 3, 1.5)).Position
+	local concha = base * CFrame.new(0, 3.6, -4)
+	local rel
+	if rig.Parent then
+		hrp.Anchored = true
+		local de = rig:GetPivot()
+		local ate = CFrame.new(concha.Position + Vector3.new(0, 3.2 * rig:GetScale(), 0)) * de.Rotation
+		t0 = os.clock()
+		while os.clock() - t0 < 0.3 do
+			local k = (os.clock() - t0) / 0.3
+			rig:PivotTo(de:Lerp(ate, k) + Vector3.new(0, math.sin(k * math.pi) * 2.5, 0))
+			task.wait()
+		end
+		rig:PivotTo(ate)
+		rel = cf0:ToObjectSpace(ate)
+		balao(rig, "NÃO NÃO NÃO", 1.2)
+		animar(rig, Config.ANIM_RIR, 1.2)
+	end
+	-- tensão: o braço desce um pouquinho e treme
+	local eixo = base.Rotation
+	local function bracoEm(ang: number)
+		girarEm(braco, cf0, dobradica, eixo * CFrame.Angles(ang, 0, 0) * eixo:Inverse())
+		if rel and rig.Parent then rig:PivotTo(braco.CFrame * rel) end
+	end
+	t0 = os.clock()
+	while os.clock() - t0 < 0.6 do
+		local t = os.clock() - t0
+		bracoEm(-0.12 * (t / 0.6) + math.sin(t * 60) * 0.02)
+		task.wait()
+	end
+	-- dispara: gira até 110° em 0,22 s e solta ele lá em cima
+	t0 = os.clock()
+	while os.clock() - t0 < 0.22 do
+		local k = (os.clock() - t0) / 0.22
+		bracoEm(-0.12 + k * k * math.rad(122))
+		task.wait()
+	end
+	bracoEm(math.rad(110))
+	if not copia then Fx:FireAllClients("terremoto", {}) end
+	if rig.Parent then
+		hrp.Anchored = false
+		arremessar(rig)
+		-- por cima da catapulta, pra trás e bem alto
+		hrp.AssemblyLinearVelocity = Vector3.new(rng:NextNumber(-8, 8), 110, -85)
+	end
+	-- braço volta e a catapulta afunda de novo
+	task.wait(0.6)
+	t0 = os.clock()
+	while os.clock() - t0 < 0.4 do
+		local k = (os.clock() - t0) / 0.4
+		obj:PivotTo(base * CFrame.new(0, -6 * suave(k), 0))
+		task.wait()
+	end
+	obj:Destroy()
 end
 
 -- FOGUETE: o foguete surge atrás do visitante, ele é puxado pra cima e amarrado pelas Cordas (costas no Corpo,
@@ -760,7 +922,8 @@ local function foguete(rig: Model?, gemeo: Model?, copia: boolean?)
 		chao = cf.Y - sz.Y / 2
 		alvoXZ = preso.PrimaryPart.Position
 	else
-		chao, alvoXZ = Config.MARCA.Y - 3, Config.MARCA + Vector3.new(-6, 0, -3) -- vazio: sobe do lado, sem atravessar o aprovado que dança
+		alvoXZ = Config.MARCA + Vector3.new(-6, 0, -3)
+		chao = chaoEm(alvoXZ) -- vazio: sobe do lado, sem atravessar o aprovado que dança
 	end
 	-- eixo do foguete atrás do visitante (o visitante olha pra +Z)
 	local inicio = Vector3.new(alvoXZ.X, chao + baseDe(obj), alvoXZ.Z - (RAIO_CORPO + 0.5 * s))
@@ -1094,6 +1257,14 @@ while true do
 				print("saida: bigorna")
 				if gemeo then task.spawn(bigorna, gemeo, true) end
 				bigorna(rig)
+			elseif saida == "alcapao" then
+				print("saida: alcapao")
+				if gemeo then task.spawn(alcapao, gemeo, true) end
+				alcapao(rig)
+			elseif saida == "catapulta" then
+				print("saida: catapulta")
+				if gemeo then task.spawn(catapulta, gemeo, true) end
+				catapulta(rig)
 			else
 				arremessar(rig, evento == "turbo" and Config.TURBO_VOO or nil)
 				if gemeo then arremessar(gemeo, evento == "turbo" and Config.TURBO_VOO or nil) end
