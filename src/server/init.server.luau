@@ -769,6 +769,7 @@ while true do
 	if rig and rig.Parent and rig.PrimaryPart then
 		local moedas = (entradas[rig] and entradas[rig].moedas) or 0
 		local evento = sortearEvento()
+		if evento then print("evento:", evento) end -- pra conferir no Output se o diretor está sorteando
 		if moedas >= Config.PRESENTE_MALUCA then evento = "maluca" end -- presente: a roleta dele endoida
 		if apagaoPorLikes then evento, apagaoPorLikes = "apagao", false end
 		Fx:FireAllClients("chegada", { rig = rig })
@@ -917,6 +918,7 @@ while true do
 			-- gancho do veredito: o turbo já foi anunciado, então ele sempre sai voando
 			local saida = evento == "turbo" and "voo" or sortearSaida()
 			if saida == "bigorna" then
+				print("saida: bigorna")
 				if gemeo then task.spawn(bigorna, gemeo) end
 				bigorna(rig)
 			else

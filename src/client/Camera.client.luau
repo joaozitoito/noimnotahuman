@@ -14,7 +14,8 @@ local rng = Random.new()
 
 -- plano atual: "base" | "chegada" | "scan" | "laudo" | "roleta" | "heroi" | "voo"
 -- cada plano tem variações (VARIAS); sorteia uma diferente da última vez, pra não filmar todo visitante igual
-local VARIAS = { chegada = 3, scan = 3, laudo = 4, roleta = 2, heroi = 2, voo = 2 }
+-- poucas e suaves: o usuário achou muita troca "too much" (10/12); roleta e voo ficam com o plano original
+local VARIAS = { chegada = 2, scan = 2, laudo = 2, heroi = 2 }
 local ultimaVar: { [string]: number } = {}
 local plano, rig, inicio, corte, var = "base", nil :: Model?, 0, false, 1
 local vez = 0
@@ -47,50 +48,34 @@ local function desejado(): (CFrame, number)
 	if plano == "chegada" then
 		if var == 2 then -- câmera baixa na beira da trilha, vendo ele passar
 			return CFrame.lookAt(Config.MARCA + Vector3.new(7, -1.5, -4), p + Vector3.new(0, 1.6, 0)), 60
-		elseif var == 3 then -- drone de cima descendo atrás dele
-			local h = math.max(16 - t * 3, 7)
-			return CFrame.lookAt(p + Vector3.new(0, h, 9), olho), 70
 		end
 		return CFrame.lookAt(POSICAO, p + Vector3.new(0, 1.4, 0)), 40 -- teleobjetiva da janela
 	elseif plano == "scan" then
-		if var == 2 then -- crash zoom no rosto
-			local d = math.max(14 - t * 25, 6.5)
-			return CFrame.lookAt(p + Vector3.new(0, 1.6, d), p + Vector3.new(0, 1.6, 0)), 70
-		elseif var == 3 then -- giro de 360° em volta
-			local a = t * 1.6
-			return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9.5, 1.2, math.cos(a) * 9.5), olho), 78
+		if var == 2 then -- zoom rápido que para num plano médio (não fecha no rosto)
+			local d = math.max(13 - t * 10, 9.5)
+			return CFrame.lookAt(p + Vector3.new(0, 1, d), olho), 76
 		end
 		local d = math.max(10.5 - t * 1.5, 9) -- de frente, empurrando devagar
 		return CFrame.lookAt(p + Vector3.new(0, 1, d), olho), 78
 	elseif plano == "laudo" then
-		if var == 2 then -- por cima do ombro, da janela
-			return CFrame.lookAt(Vector3.new(3.5, 5, 0.5), olho), 46
-		elseif var == 3 then -- câmera na mão balançando de leve
-			local b = Vector3.new(math.sin(t * 1.3) * 0.35, math.sin(t * 2.1) * 0.25, 0)
-			return CFrame.lookAt(p + Vector3.new(1.5, 1.2, 9.5) + b, olho), 76
-		elseif var == 4 then -- contra-plongée (de baixo)
-			local d = 9 - math.min(t, 3) * 0.3
-			return CFrame.lookAt(p + Vector3.new(-1, -2.5, d), p + Vector3.new(0, 1.5, 0)), 80
+		if var == 2 then -- câmera na mão, parada na frente, balançando de leve
+			local b = Vector3.new(math.sin(t * 1.1) * 0.2, math.sin(t * 1.7) * 0.12, 0)
+			return CFrame.lookAt(p + Vector3.new(1, 1, 9.5) + b, olho), 78
 		end
 		local a = math.rad(-40 + 80 * math.min(t / Config.TEMPO_INSPECAO, 1)) -- giro lento
 		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9.5, 1, math.cos(a) * 9.5), olho), 78
 	elseif plano == "roleta" then
 		local d = math.max(9.5 - t * 0.8, 8.5)
-		if var == 2 then -- suspense: FOV fechando devagar no rosto
-			return CFrame.lookAt(p + Vector3.new(0, 2, d), p + Vector3.new(0, 1.8, 0)), math.max(72 - t * 5, 52)
-		end
 		-- plano aberto com o avatar inteiro acima da roda (a roleta ocupa 58–82% da tela)
 		return CFrame.lookAt(p + Vector3.new(0.6, 2, d), p + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, 0, math.rad(6)), 72
 	elseif plano == "heroi" then
-		if var == 2 then -- drone subindo e abrindo
-			return CFrame.lookAt(p + Vector3.new(0, 1 + t * 2.2, 9 + t), p + Vector3.new(0, 1, 0)), 78
+		if var == 2 then -- sobe devagar e abre um pouco
+			local k = math.min(t, 3)
+			return CFrame.lookAt(p + Vector3.new(0, 1 + k * 1.2, 9 + k * 0.5), p + Vector3.new(0, 1, 0)), 78
 		end
 		local a = math.rad(-30 + t * 20) -- de baixo pra cima, girando enquanto ele dança
 		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9, -3, math.cos(a) * 9), p + Vector3.new(0, 1.5, 0)), 80
 	else -- "voo"
-		if var == 2 and t > 0.5 then -- câmera atrás dele, vendo o mundo ficar pra trás
-			return CFrame.lookAt(Vector3.new(p.X, p.Y + 6, math.min(p.Z + 16, -1)), p), 75 -- nunca atrás da parede (Z 1.5)
-		end
 		return CFrame.lookAt(POSICAO, p), 62 -- da janela, segue o reprovado voando
 	end
 end

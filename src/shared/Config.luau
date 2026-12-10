@@ -91,7 +91,7 @@ return {
 	},
 	FAMILIA = { gigante = "tamanho", mini = "tamanho" }, -- mesma família não sai em seguida
 	-- jeito de sair do reprovado (modelos do Blender em ReplicatedStorage > Eventos)
-	SAIDAS = { voo = 3, bigorna = 1 },
+	SAIDAS = { voo = 2, bigorna = 1 },
 	TURBO_VOO = 2.2, -- LANÇAMENTO TURBO: reprovado voa tantas vezes mais forte
 	BOLAS = 18, -- CHOVEU BOLA
 
