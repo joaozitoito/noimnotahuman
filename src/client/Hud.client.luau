@@ -814,7 +814,7 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		nota.Text = "?/10"
 		contador.Value = 0
 		valor.Text = "0"
-		nome.Text = dados.roblox ~= "—" and ("@" .. dados.roblox) or dados.sujeito
+		nome.Text = (dados.roblox and dados.roblox ~= "—") and ("@" .. dados.roblox) or (dados.sujeito or "") -- laudo reserva vem sem nick
 		classe.Text = ""
 		foto.Image = dados.userId and ("rbxthumb://type=AvatarHeadShot&id=" .. dados.userId .. "&w=150&h=150") or ""
 		semFoto.Visible = not dados.userId
