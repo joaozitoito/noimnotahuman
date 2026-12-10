@@ -404,6 +404,15 @@ local function suave(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
+-- altura do chão embaixo de um ponto (terreno ou plataforma), ignorando os visitantes
+local function chaoEm(pos: Vector3): number
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { pasta }
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local r = workspace:Raycast(pos + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+	return r and r.Position.Y or Config.MARCA.Y - 3
+end
+
 -- UFO: desce em cima de quem está na janela, puxa ele no feixe e vai embora (ele perde a vez)
 local ufoDe: string? = nil -- @ de quem mandou; o ciclo abduz o próximo que chegar na janela
 local function abduzir(rig: Model, quem: string)
@@ -412,18 +421,35 @@ local function abduzir(rig: Model, quem: string)
 	Fx:FireAllClients("evento", { nome = "🛸 ABDUÇÃO!", texto = "@" .. filtrar(quem) .. " roubou a vez" })
 	local base = raiz.Position
 	local deitado = CFrame.Angles(0, 0, math.rad(90)) -- cilindro do Roblox deita no X; em pé vira disco
-	local prato = peca(Enum.PartType.Cylinder, Vector3.new(1.2, 12, 12), Color3.fromRGB(150, 155, 165), Enum.Material.Metal)
-	local aro = peca(Enum.PartType.Cylinder, Vector3.new(0.5, 12.8, 12.8), Color3.fromRGB(80, 255, 120), Enum.Material.Neon)
-	local cupula = peca(Enum.PartType.Ball, Vector3.new(6, 6, 6), Color3.fromRGB(120, 230, 255), Enum.Material.Glass, 0.3)
 	local altura = 16
-	local feixe = peca(Enum.PartType.Cylinder, Vector3.new(altura + 3, 7, 7), Color3.fromRGB(80, 255, 120), Enum.Material.Neon, 1)
-	local function por(centro: Vector3, ang: number)
-		local cf = CFrame.new(centro) * CFrame.Angles(0, ang, 0)
-		prato.CFrame = cf * deitado
-		aro.CFrame = cf * CFrame.new(0, -0.4, 0) * deitado
-		cupula.CFrame = cf * CFrame.new(0, 1, 0)
-		feixe.CFrame = CFrame.new(centro - Vector3.new(0, (altura + 3) / 2, 0)) * deitado
+	local partes: { Instance } = {}
+	local feixe: BasePart
+	local por: (Vector3, number) -> ()
+	local modelo = Modelos.clonar("UFO") -- disco do Blender; sem ele, o de peças simples
+	local feixeModelo = modelo and modelo:FindFirstChild("Feixe") :: BasePart?
+	if modelo and feixeModelo then
+		feixe = feixeModelo
+		modelo.Parent = workspace
+		partes = { modelo }
+		-- o feixe do modelo tem 16 de altura logo abaixo do prato: cabe na altura em que ele para
+		por = function(centro: Vector3, ang: number)
+			modelo:PivotTo(CFrame.new(centro) * CFrame.Angles(0, ang, 0))
+		end
+	else
+		local prato = peca(Enum.PartType.Cylinder, Vector3.new(1.2, 12, 12), Color3.fromRGB(150, 155, 165), Enum.Material.Metal)
+		local aro = peca(Enum.PartType.Cylinder, Vector3.new(0.5, 12.8, 12.8), Color3.fromRGB(80, 255, 120), Enum.Material.Neon)
+		local cupula = peca(Enum.PartType.Ball, Vector3.new(6, 6, 6), Color3.fromRGB(120, 230, 255), Enum.Material.Glass, 0.3)
+		feixe = peca(Enum.PartType.Cylinder, Vector3.new(altura + 3, 7, 7), Color3.fromRGB(80, 255, 120), Enum.Material.Neon, 1)
+		partes = { prato, aro, cupula, feixe }
+		por = function(centro: Vector3, ang: number)
+			local cf = CFrame.new(centro) * CFrame.Angles(0, ang, 0)
+			prato.CFrame = cf * deitado
+			aro.CFrame = cf * CFrame.new(0, -0.4, 0) * deitado
+			cupula.CFrame = cf * CFrame.new(0, 1, 0)
+			feixe.CFrame = CFrame.new(centro - Vector3.new(0, (altura + 3) / 2, 0)) * deitado
+		end
 	end
+	feixe.Transparency = 1
 	local alto, parado = base + Vector3.new(0, 70, 0), base + Vector3.new(0, altura, 0)
 	local function mover(de: Vector3, ate: Vector3, dur: number, cada: ((number) -> ())?)
 		local t0 = os.clock()
@@ -446,7 +472,7 @@ local function abduzir(rig: Model, quem: string)
 	rig:Destroy()
 	feixe.Transparency = 1
 	mover(parado, parado + Vector3.new(90, 50, -80), 0.8)
-	for _, p in { prato, aro, cupula, feixe } do p:Destroy() end
+	for _, p in partes do p:Destroy() end
 end
 
 -- ROLO COMPRESSOR: passa pela trilha e arremessa a fila inteira; quem veio da live volta pra fila (na mesma ordem)
@@ -456,8 +482,19 @@ local function roloCompressor(quem: string)
 	rolando = true
 	Fx:FireAllClients("evento", { nome = "🚧 ROLO COMPRESSOR!", texto = "@" .. filtrar(quem) .. " passou o rolo na fila" })
 	Fx:FireAllClients("terremoto", {})
-	local rolo = peca(Enum.PartType.Cylinder, Vector3.new(8, 5, 5), Color3.fromRGB(85, 85, 92), Enum.Material.Metal)
-	local cabine = peca(Enum.PartType.Block, Vector3.new(6, 4.5, 5), Color3.fromRGB(255, 190, 0), Enum.Material.SmoothPlastic)
+	-- modelo do Blender (rolo na frente, -Z, que é pra onde ele anda); sem ele, o de peças simples
+	local modelo = Modelos.clonar("Rolo")
+	local tambor = modelo and modelo:FindFirstChild("Rolo") :: BasePart?
+	local rolo, cabine
+	local relTambor, chao
+	if modelo and tambor then
+		chao = chaoEm(Vector3.new(0, 3, Config.MARCA.Z))
+		relTambor = modelo:GetPivot():ToObjectSpace(tambor.CFrame)
+		modelo.Parent = workspace
+	else
+		rolo = peca(Enum.PartType.Cylinder, Vector3.new(8, 5, 5), Color3.fromRGB(85, 85, 92), Enum.Material.Metal)
+		cabine = peca(Enum.PartType.Block, Vector3.new(6, 4.5, 5), Color3.fromRGB(255, 190, 0), Enum.Material.SmoothPlastic)
+	end
 	local alvos = table.clone(fila) -- só quem estava na fila; quem nasce depois não é atropelado em loop
 	local atingidos, voltam = {}, {}
 	local z0, z1, dur = Config.MARCA.Z - 6, Config.SURGE_Z + 30, 3.2
@@ -465,8 +502,16 @@ local function roloCompressor(quem: string)
 	while true do
 		local t = math.min((os.clock() - t0) / dur, 1)
 		local z = z0 + (z1 - z0) * t
-		rolo.CFrame = CFrame.new(0, 2.5, z) * CFrame.Angles((z0 - z) / 2.5, 0, 0) -- gira conforme anda (raio 2,5)
-		cabine.CFrame = CFrame.new(0, 5, z + 4.5)
+		if modelo and tambor then
+			-- o tambor (z -2,4 no modelo) fica no z do atropelo e gira conforme anda (raio 2,5)
+			local pivo = CFrame.new(0, chao, z + 2.4)
+			modelo:PivotTo(pivo)
+			local c = pivo * relTambor
+			tambor.CFrame = CFrame.new(c.Position) * CFrame.Angles((z - z0) / 2.5, 0, 0) * c.Rotation
+		else
+			rolo.CFrame = CFrame.new(0, 2.5, z) * CFrame.Angles((z0 - z) / 2.5, 0, 0) -- gira conforme anda (raio 2,5)
+			cabine.CFrame = CFrame.new(0, 5, z + 4.5)
+		end
 		for _, r in alvos do
 			local raiz = r.PrimaryPart
 			if not atingidos[r] and r.Parent and raiz and raiz.Position.Z + 3 >= z then
@@ -485,7 +530,9 @@ local function roloCompressor(quem: string)
 		task.wait()
 	end
 	for i = #voltam, 1, -1 do Queue.devolver(voltam[i]) end
-	for _, p in { rolo, cabine } do p:Destroy() end
+	if modelo then modelo:Destroy() end
+	if rolo then rolo:Destroy() end
+	if cabine then cabine:Destroy() end
 	rolando = false
 end
 
@@ -656,15 +703,6 @@ local function baseDe(obj: PVInstance): number
 	local bb, tam
 	if obj:IsA("Model") then bb, tam = obj:GetBoundingBox() else bb, tam = (obj :: BasePart).CFrame, (obj :: BasePart).Size end
 	return obj:GetPivot().Y - (bb.Y - tam.Y / 2)
-end
-
--- altura do chão embaixo de um ponto (terreno ou plataforma), ignorando os visitantes
-local function chaoEm(pos: Vector3): number
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { pasta }
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local r = workspace:Raycast(pos + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
-	return r and r.Position.Y or Config.MARCA.Y - 3
 end
 
 -- BIGORNA: cai do céu na cabeça, o visitante vira panqueca (achata e alarga), fica um instante esmagado,
