@@ -28,7 +28,8 @@ function Modelos.clonar(nome: string): Model?
 			if p.Name == "RootPart" then p.Transparency = 1 end -- caixinha que o importador põe nos bichos
 		end
 	end
-	if not m.PrimaryPart then m.PrimaryPart = m:FindFirstChildWhichIsA("BasePart", true) end
+	-- sem PrimaryPart: o Model usa o WorldPivot, que vem reto do FBX (o pivot das peças vem girado 90° em X)
+	m.PrimaryPart = nil
 	return m
 end
 

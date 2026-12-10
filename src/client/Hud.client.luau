@@ -695,14 +695,26 @@ end
 
 -- faixa de evento aleatório (PERGUNTA, APAGÃO, ROLETA MALUCA, FURA-FILA)
 local faixa = Instance.new("Frame")
-faixa.Position = UDim2.fromScale(0.04, 0.305) -- embaixo da ficha, sem invadir a grade de itens
-faixa.Size = UDim2.fromScale(0.58, 0.07)
-faixa.BackgroundTransparency = 1
+-- grande e no centro: pequena do lado ninguém via (10/12); fica um instante por cima da grade de itens
+faixa.AnchorPoint = Vector2.new(0.5, 0.5)
+faixa.Position = UDim2.fromScale(0.5, 0.27)
+faixa.Size = UDim2.fromScale(0.9, 0.11)
+faixa.BackgroundColor3 = Color3.fromRGB(15, 10, 25)
+faixa.BackgroundTransparency = 0.25
+do
+	local canto = Instance.new("UICorner")
+	canto.CornerRadius = UDim.new(0.2, 0)
+	canto.Parent = faixa
+	local borda = Instance.new("UIStroke")
+	borda.Color = OURO
+	borda.Thickness = 3
+	borda.Parent = faixa
+end
 faixa.Visible = false
 faixa.ZIndex = 21
 faixa.Parent = area
 local faixaEscala = escalaDe(faixa)
-local faixaNome = label(faixa, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.55), OURO, Enum.Font.GothamBlack)
+local faixaNome = label(faixa, UDim2.fromScale(0.04, 0.04), UDim2.fromScale(0.92, 0.56), OURO, Enum.Font.GothamBlack)
 faixaNome.TextXAlignment = Enum.TextXAlignment.Center
 faixaNome.ZIndex = 21
 local faixaTexto = label(faixa, UDim2.fromScale(0.05, 0.58), UDim2.fromScale(0.9, 0.42), BRANCO, Enum.Font.GothamBlack)
@@ -727,7 +739,7 @@ local function mostrarEvento(dados)
 	faixa.Visible = true
 	faixa.Rotation = rng:NextNumber(-4, 4)
 	pop(faixaEscala, 2.2, 0.35)
-	task.delay(dados.apagao or 2.6, function()
+	task.delay(dados.apagao or 3.2, function()
 		if faixaVez == vez then faixa.Visible = false end
 	end)
 	if dados.apagao then

@@ -666,13 +666,14 @@ local function bigorna(rig: Model)
 	end
 	local x, z = rig.PrimaryPart.Position.X, rig.PrimaryPart.Position.Z
 	local chao = topoDoRig() + base
-	obj:PivotTo(CFrame.new(x, chao + 40, z) * giro)
+	obj:PivotTo(CFrame.new(x, chao + 14, z) * giro)
 	obj.Parent = workspace
 	Fx:FireAllClients("evento", { nome = "BIGORNA!", texto = "direto do céu na cabeça" })
 	local t0 = os.clock()
-	while true do -- queda acelerando (y = 40 * (1 - t²))
-		local k = math.min((os.clock() - t0) / 0.55, 1)
-		obj:PivotTo(CFrame.new(x, chao + 40 * (1 - k * k), z) * giro)
+	-- nasce perto (a câmera fica baixa, y≈6) e cai acelerando em 0,8 s pra dar tempo de ver
+	while true do
+		local k = math.min((os.clock() - t0) / 0.8, 1)
+		obj:PivotTo(CFrame.new(x, chao + 14 * (1 - k * k), z) * giro)
 		if k >= 1 then break end
 		task.wait()
 	end
