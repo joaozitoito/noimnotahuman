@@ -19,6 +19,7 @@ local VARIAS = { scan = 2, laudo = 2, heroi = 2 } -- chegada: a câmera baixa pe
 local ultimaVar: { [string]: number } = {}
 local plano, rig, inicio, corte, var = "base", nil :: Model?, 0, false, 1
 local vez = 0
+local ancora: Vector3? = nil -- onde o foguete saiu (plano "foguete")
 local function mudar(novo: string, r: Model?, cortar: boolean, dura: number?)
 	plano, rig, inicio, corte = novo, r or rig, os.clock(), cortar
 	local n = VARIAS[novo] or 1
@@ -75,6 +76,10 @@ local function desejado(): (CFrame, number)
 		end
 		local a = math.rad(-30 + t * 20) -- de baixo pra cima, girando enquanto ele dança
 		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9, -3, math.cos(a) * 9), p + Vector3.new(0, 1.5, 0)), 80
+	elseif plano == "foguete" then
+		-- grua: fica na frente da plataforma e sobe atrás do foguete, ficando um pouco pra trás (o lerp dá o atraso)
+		local base = ancora or p
+		return CFrame.lookAt(Vector3.new(base.X + 2.5, math.max(p.Y + 0.5, base.Y + 1), base.Z + 9.5), p + Vector3.new(0, 1, 0)), 70
 	else -- "voo"
 		return CFrame.lookAt(POSICAO, p), 62 -- da janela, segue o reprovado voando
 	end
@@ -89,6 +94,10 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		mudar("laudo", nil, false)
 	elseif tipo == "roleta" then
 		mudar("roleta", nil, true)
+	elseif tipo == "foguete" then
+		mudar("foguete", dados.rig, false, 4)
+		local raiz = dados.rig and dados.rig:FindFirstChild("HumanoidRootPart")
+		ancora = raiz and raiz.Position or nil
 	elseif tipo == "veredito" then
 		if dados.aprovado then
 			mudar("heroi", dados.rig, true, Config.TEMPO_VEREDITO * 2)
@@ -105,7 +114,7 @@ RunService:BindToRenderStep("CameraPorteiro", Enum.RenderPriority.Camera.Value +
 	if corte then
 		atual, fovAtual, corte = cf, fov, false
 	else
-		local k = 1 - math.exp(-dt * 5)
+		local k = 1 - math.exp(-dt * (plano == "foguete" and 14 or 5)) -- a grua do foguete acompanha firme até a explosão
 		atual = atual:Lerp(cf, k)
 		fovAtual += (fov - fovAtual) * k
 	end

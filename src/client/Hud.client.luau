@@ -697,7 +697,7 @@ end
 local faixa = Instance.new("Frame")
 -- grande e no centro: pequena do lado ninguém via (10/12); fica um instante por cima da grade de itens
 faixa.AnchorPoint = Vector2.new(0.5, 0.5)
-faixa.Position = UDim2.fromScale(0.5, 0.27)
+faixa.Position = UDim2.fromScale(0.5, 0.355) -- logo abaixo da ficha (em 0.27 cobria o nome e as moedas do visitante)
 faixa.Size = UDim2.fromScale(0.9, 0.11)
 faixa.BackgroundColor3 = Color3.fromRGB(15, 10, 25)
 faixa.BackgroundTransparency = 0.25

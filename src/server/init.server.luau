@@ -698,8 +698,8 @@ end
 -- Medidas do FBX com o pivot na origem: Cordas em y 3.57 e do lado -Z; raio do Corpo ali = 1.3.
 local CORDAS_Y, RAIO_CORPO = 3.57, 1.3
 local VIRA = CFrame.Angles(0, math.pi, 0) -- o lado das Cordas (-Z do modelo) fica virado pra câmera (+Z)
-local function foguete(rig: Model?, gemeo: Model?)
-	if gemeo and gemeo.Parent then task.spawn(foguete, gemeo) end
+local function foguete(rig: Model?, gemeo: Model?, copia: boolean?)
+	if gemeo and gemeo.Parent then task.spawn(foguete, gemeo, nil, true) end -- a cópia não mexe na câmera nem repete a faixa
 	local obj: PVInstance = Modelos.clonar("Foguete")
 		or peca(Enum.PartType.Cylinder, Vector3.new(10, 2.4, 2.4), Color3.fromRGB(220, 40, 40), Enum.Material.SmoothPlastic)
 	if obj:IsA("BasePart") then obj.CFrame = CFrame.Angles(0, 0, math.rad(90)) end -- cilindro em pé
@@ -718,7 +718,7 @@ local function foguete(rig: Model?, gemeo: Model?)
 		chao = cf.Y - sz.Y / 2
 		alvoXZ = preso.PrimaryPart.Position
 	else
-		chao, alvoXZ = Config.MARCA.Y - 3, Config.MARCA
+		chao, alvoXZ = Config.MARCA.Y - 3, Config.MARCA + Vector3.new(-6, 0, -3) -- vazio: sobe do lado, sem atravessar o aprovado que dança
 	end
 	-- eixo do foguete atrás do visitante (o visitante olha pra +Z)
 	local inicio = Vector3.new(alvoXZ.X, chao + baseDe(obj), alvoXZ.Z - (RAIO_CORPO + 0.5 * s))
@@ -734,7 +734,8 @@ local function foguete(rig: Model?, gemeo: Model?)
 	if ehModelo then (obj :: Model):ScaleTo(0.2) end
 	obj:PivotTo(cfFoguete(nil, ehModelo and 0.2 or 1))
 	obj.Parent = workspace
-	Fx:FireAllClients("evento", { nome = "🚀 FOGUETE!", texto = preso and "passagem só de ida pra lua" or "ufa... subiu vazio" })
+	if preso and not copia then Fx:FireAllClients("foguete", { rig = preso }) end -- câmera de grua acompanha o amarrado e a subida
+	if not copia then Fx:FireAllClients("evento", { nome = "🚀 FOGUETE!", texto = preso and "passagem só de ida pra lua" or "ufa... subiu vazio" }) end
 	local t0 = os.clock()
 	while ehModelo do
 		local k = math.min((os.clock() - t0) / 0.3, 1)
@@ -788,7 +789,7 @@ local function foguete(rig: Model?, gemeo: Model?)
 		task.wait()
 	end
 	if chama then chama.Transparency = transpChama end
-	Fx:FireAllClients("terremoto", {})
+	if not copia then Fx:FireAllClients("terremoto", {}) end
 	t0 = os.clock()
 	while true do
 		local t = os.clock() - t0

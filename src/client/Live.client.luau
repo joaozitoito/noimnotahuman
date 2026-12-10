@@ -133,7 +133,8 @@ local function noMural(msg: string, cor: Color3?)
 end
 
 -- dicas do que comentar, rodando
-local dica = texto(area, UDim2.fromScale(0.03, 0.545), UDim2.fromScale(0.42, 0.022), OURO)
+-- larga e numa linha só: com 0.42 de largura ela quebrava em duas linhas minúsculas que ninguém lia
+local dica = texto(area, UDim2.fromScale(0.03, 0.54), UDim2.fromScale(0.62, 0.03), OURO)
 dica.TextXAlignment = Enum.TextXAlignment.Left
 task.spawn(function()
 	local i = 0
