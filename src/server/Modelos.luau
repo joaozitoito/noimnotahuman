@@ -55,6 +55,7 @@ function Modelos.clonar(nome: string): Model?
 	end
 	-- sem PrimaryPart: o Model usa o WorldPivot, que vem reto do FBX (o pivot das peças vem girado 90° em X)
 	m.PrimaryPart = nil
+	m:SetAttribute("Evento", true) -- o cliente tira a visão noturna enquanto ele está no workspace (cores aparecem)
 	return m
 end
 

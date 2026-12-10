@@ -253,6 +253,34 @@ task.spawn(function()
 	end
 end)
 
+-- ===== cor durante o evento =====
+-- modelo de evento (atributo "Evento", posto pelo Modelos.clonar) no workspace: a visão noturna perde a força
+-- e as cores do Blender aparecem; volta ao verde quando o último sai. Cada modelo conta no máximo COR_MAX s.
+local COR_MAX = 12
+local visao = game:GetService("Lighting"):WaitForChild("VisaoNoturna", 10) :: ColorCorrectionEffect?
+if visao then
+	local verde = { Saturation = visao.Saturation, TintColor = visao.TintColor, Contrast = visao.Contrast, Brightness = visao.Brightness }
+	local neutro = { Saturation = 0, TintColor = Color3.new(1, 1, 1), Contrast = 0.1, Brightness = 0 }
+	local ativos = 0
+	local function soltar()
+		ativos -= 1
+		if ativos == 0 then tween(visao, 0.4, verde) end
+	end
+	workspace.DescendantAdded:Connect(function(d)
+		if not (d:IsA("Model") and d:GetAttribute("Evento")) then return end
+		ativos += 1
+		if ativos == 1 then tween(visao, 0.3, neutro) end
+		local feito = false
+		local function fim()
+			if feito then return end
+			feito = true
+			soltar()
+		end
+		d.AncestryChanged:Connect(function(_, pai) if not d:IsDescendantOf(workspace) or not pai then fim() end end)
+		task.delay(COR_MAX, fim) -- segurança: nunca fica preso colorido
+	end)
+end
+
 -- ===== faixa grande de presente (centro), uma de cada vez =====
 local faixa = caixa(area, UDim2.fromScale(0.5, 0.475), UDim2.fromScale(0.84, 0.095)) -- abaixo da faixa de evento (0.355), sem encavalar
 faixa.AnchorPoint = Vector2.new(0.5, 0.5)
