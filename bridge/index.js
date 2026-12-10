@@ -37,7 +37,7 @@ let eventos = [];
 let ultimoPolling = Date.now();
 
 function publicar(e) {
-  const ev = { id: proximoId++, type: e.type, tiktokUser: e.tiktokUser || "", text: e.text || "", coins: e.coins || 0, likeCount: e.likeCount || 0 };
+  const ev = { id: proximoId++, type: e.type, tiktokUser: e.tiktokUser || "", text: e.text || "", coins: e.coins || 0, giftName: e.giftName || "", likeCount: e.likeCount || 0 };
   eventos.push(ev);
   if (eventos.length > MAX_GUARDADOS) eventos = eventos.slice(-MAX_GUARDADOS);
   console.log(`[${ev.id}] ${ev.type} @${ev.tiktokUser} ${ev.text}${ev.coins ? " " + ev.coins + " moedas" : ""}${ev.likeCount ? " " + ev.likeCount + " likes" : ""}`);
@@ -77,7 +77,11 @@ if (FAKE) {
     if (r < 0.75) publicar({ type: "chat", tiktokUser: quem(), text: nicks[Math.floor(Math.random() * nicks.length)] });
     else if (r < 0.9) publicar({ type: "like", tiktokUser: quem(), likeCount: 1 + Math.floor(Math.random() * 15) });
     else if (r < 0.93) publicar({ type: "follow", tiktokUser: quem() });
-    else publicar({ type: "gift", tiktokUser: quem(), coins: [1, 1, 5, 10, 99, 1000][Math.floor(Math.random() * 6)] });
+    else {
+      // um de cada faixa da tabelinha do jogo
+      const [coins, giftName] = [[1, "Rose"], [5, "Finger Heart"], [10, "Drone"], [20, "UFO"], [30, "Doughnut"], [50, "Meteoro"], [99, "Paper Crane"], [100, "Rolo"], [199, "Catapulta"], [299, "Foguete"], [500, "Money Gun"], [1000, "Galaxy"]][Math.floor(Math.random() * 12)];
+      publicar({ type: "gift", tiktokUser: quem(), coins, giftName });
+    }
   }, 1500);
 } else {
   if (!TIKTOK_USER) {
