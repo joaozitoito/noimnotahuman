@@ -698,7 +698,7 @@ local faixa = Instance.new("Frame")
 -- grande e no centro: pequena do lado ninguém via (10/12); fica um instante por cima da grade de itens
 faixa.AnchorPoint = Vector2.new(0.5, 0.5)
 faixa.Position = UDim2.fromScale(0.5, 0.355) -- logo abaixo da ficha (em 0.27 cobria o nome e as moedas do visitante)
-faixa.Size = UDim2.fromScale(0.9, 0.11)
+faixa.Size = UDim2.fromScale(0.86, 0.095)
 faixa.BackgroundColor3 = Color3.fromRGB(15, 10, 25)
 faixa.BackgroundTransparency = 0.25
 do
@@ -739,7 +739,11 @@ local function mostrarEvento(dados)
 	faixa.Visible = true
 	faixa.Rotation = rng:NextNumber(-4, 4)
 	pop(faixaEscala, 2.2, 0.35)
-	task.delay(dados.apagao or 3.2, function()
+	-- rápida: 1,8 s e some encolhendo (com 3,2 s tampava a cabeça do visitante bem na hora da graça)
+	task.delay(dados.apagao or 1.8, function()
+		if faixaVez ~= vez then return end
+		tween(faixaEscala, 0.18, { Scale = 0 })
+		task.wait(0.2)
 		if faixaVez == vez then faixa.Visible = false end
 	end)
 	if dados.apagao then
