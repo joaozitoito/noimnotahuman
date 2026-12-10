@@ -120,13 +120,13 @@ return {
 
 	DICAS = { -- rodam embaixo do mural da fila
 		"comenta seu NICK do Roblox pra entrar na fila",
-		"🎁 presente = fura-fila e roleta maluca",
-		"🚁 10 moedas = DRONE escaneia o próximo",
-		"🛸 20 moedas = UFO rouba a vez de quem tá na janela",
-		"☄️ 50 moedas = METEORO na fila",
-		"🚧 100 moedas = ROLO COMPRESSOR na fila",
-		"🪨 199 moedas = CATAPULTA em quem tá na janela",
-		"🚀 299 moedas = FOGUETE em quem tá na janela",
+		"1 moeda = fura-fila · 5 = roleta maluca",
+		"🚁 10 moedas = DRONE",
+		"🛸 20 moedas = UFO",
+		"☄️ 50 moedas = METEORO",
+		"🚧 100 moedas = ROLO COMPRESSOR",
+		"🎯 199 moedas = CATAPULTA",
+		"🚀 299 moedas = FOGUETE",
 		"❤️ curtidas enchem a barra do APAGÃO",
 	},
 
