@@ -76,6 +76,9 @@ local function desejado(): (CFrame, number)
 		end
 		local a = math.rad(-30 + t * 20) -- de baixo pra cima, girando enquanto ele dança
 		return CFrame.lookAt(p + Vector3.new(math.sin(a) * 9, -3, math.cos(a) * 9), p + Vector3.new(0, 1.5, 0)), 80
+	elseif plano == "impacto" then
+		-- plano médio de frente, um pouco de baixo: cabe a queda da bigorna e o visitante inteiro
+		return CFrame.lookAt(p + Vector3.new(1.5, 0.5, 10), p + Vector3.new(0, 2.5, 0)), 66
 	elseif plano == "foguete" then
 		-- grua: fica na frente da plataforma e sobe atrás do foguete, ficando um pouco pra trás (o lerp dá o atraso)
 		local base = ancora or p
@@ -94,6 +97,8 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		mudar("laudo", nil, false)
 	elseif tipo == "roleta" then
 		mudar("roleta", nil, true)
+	elseif tipo == "foco" then
+		mudar("impacto", dados.rig, true, dados.dur)
 	elseif tipo == "foguete" then
 		mudar("foguete", dados.rig, false, 4)
 		local raiz = dados.rig and dados.rig:FindFirstChild("HumanoidRootPart")
@@ -107,10 +112,32 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 	end
 end)
 
+-- gigante/mini: os planos foram feitos pra um avatar de tamanho 1. Escala a distância e a mira em volta do
+-- visitante; se a câmera fosse passar da parede da casa (Z 1.5), fica na parede e abre o FOV pra compensar.
+local function ajustarEscala(cf: CFrame, fov: number): (CFrame, number)
+	local raiz = rig and rig.Parent and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not raiz or plano == "base" or plano == "voo" or plano == "foguete" then return cf, fov end
+	local s = (rig :: Model):GetScale()
+	-- mini: só chega um pouco mais perto (se enquadrar igual, ele parece do tamanho normal e perde a graça)
+	if s < 1 then s = 0.8 end
+	if math.abs(s - 1) < 0.05 then return cf, fov end
+	local p = raiz.Position
+	local dist = (cf.Position - p).Magnitude
+	local mira = p + (cf.Position + cf.LookVector * dist - p) * s
+	local pos = p + (cf.Position - p) * s
+	if pos.Z > 1.2 then
+		local antes = (pos - mira).Magnitude
+		pos = Vector3.new(pos.X, pos.Y, 1.2)
+		local k = antes / math.max((pos - mira).Magnitude, 0.1)
+		fov = math.min(math.deg(2 * math.atan(math.tan(math.rad(fov / 2)) * k)), 95)
+	end
+	return CFrame.lookAt(pos, mira), fov
+end
+
 local atual, fovAtual = CFrame.lookAt(POSICAO, ALVO), FOV
 -- o Roblox reseta a câmera quando o personagem nasce; reaplica todo frame (barato)
 RunService:BindToRenderStep("CameraPorteiro", Enum.RenderPriority.Camera.Value + 1, function(dt)
-	local cf, fov = desejado()
+	local cf, fov = ajustarEscala(desejado())
 	if corte then
 		atual, fovAtual, corte = cf, fov, false
 	else

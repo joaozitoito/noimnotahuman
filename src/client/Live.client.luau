@@ -148,7 +148,7 @@ task.spawn(function()
 end)
 
 -- ===== faixa grande de presente (centro), uma de cada vez =====
-local faixa = caixa(area, UDim2.fromScale(0.5, 0.44), UDim2.fromScale(0.84, 0.095))
+local faixa = caixa(area, UDim2.fromScale(0.5, 0.475), UDim2.fromScale(0.84, 0.095)) -- abaixo da faixa de evento (0.355), sem encavalar
 faixa.AnchorPoint = Vector2.new(0.5, 0.5)
 faixa.BackgroundTransparency = 0.1
 faixa.Visible = false

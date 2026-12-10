@@ -658,38 +658,80 @@ local function baseDe(obj: PVInstance): number
 	return obj:GetPivot().Y - (bb.Y - tam.Y / 2)
 end
 
--- BIGORNA: cai do céu na cabeça, o visitante fica achatado e depois voa
-local function bigorna(rig: Model)
+-- BIGORNA: cai do céu na cabeça, o visitante vira panqueca (achata e alarga), fica um instante esmagado,
+-- volta ao normal num pulo e sai voando. A câmera faz um plano médio de frente pra ver a queda inteira.
+local function bigorna(rig: Model, copia: boolean?)
 	local obj: PVInstance = Modelos.clonar("Bigorna")
 		or peca(Enum.PartType.Block, Vector3.new(3, 2.2, 1.8), Color3.fromRGB(45, 45, 52), Enum.Material.Metal)
 	local base = baseDe(obj)
 	local giro = CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
+	local hrp = rig.PrimaryPart :: BasePart
 	local function topoDoRig(): number
 		local cf, sz = rig:GetBoundingBox()
 		return cf.Y + sz.Y / 2
 	end
-	local x, z = rig.PrimaryPart.Position.X, rig.PrimaryPart.Position.Z
-	local chao = topoDoRig() + base
-	obj:PivotTo(CFrame.new(x, chao + 14, z) * giro)
+	local function acima(altura: number): CFrame
+		-- segue a cabeça durante a queda (o visitante ainda mexe com o emote)
+		local p = hrp.Position
+		return CFrame.new(p.X, topoDoRig() + base + altura, p.Z) * giro
+	end
+	obj:PivotTo(acima(14))
 	obj.Parent = workspace
-	Fx:FireAllClients("evento", { nome = "BIGORNA!", texto = "direto do céu na cabeça" })
+	if not copia then
+		Fx:FireAllClients("foco", { rig = rig, dur = 2.6 })
+		Fx:FireAllClients("evento", { nome = "BIGORNA!", texto = "direto do céu na cabeça" })
+	end
 	local t0 = os.clock()
-	-- nasce perto (a câmera fica baixa, y≈6) e cai acelerando em 0,8 s pra dar tempo de ver
-	while true do
-		local k = math.min((os.clock() - t0) / 0.8, 1)
-		obj:PivotTo(CFrame.new(x, chao + 14 * (1 - k * k), z) * giro)
+	-- nasce perto e cai acelerando em 0,7 s pra dar tempo de ver
+	while rig.Parent do
+		local k = math.min((os.clock() - t0) / 0.7, 1)
+		obj:PivotTo(acima(14 * (1 - k * k)))
 		if k >= 1 then break end
 		task.wait()
 	end
-	Fx:FireAllClients("terremoto", {})
-	if rig.Parent then
-		rig:ScaleTo(0.55) -- achatado (o Roblox só escala por igual)
-		rig:PivotTo(rig:GetPivot() - Vector3.new(0, 0.45 * 3, 0))
-		obj:PivotTo(CFrame.new(x, topoDoRig() + base, z) * giro)
+	if not copia then Fx:FireAllClients("terremoto", {}) end
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	local escalas = {}
+	if rig.Parent and hum then
+		-- panqueca: as escalas do R15 mudam o corpo na hora (a cabeça fica do mesmo tamanho, que é o engraçado)
+		for nome, v in { BodyHeightScale = 0.3, BodyWidthScale = 1.6, BodyDepthScale = 1.6 } do
+			local val = hum:FindFirstChild(nome) :: NumberValue?
+			if val then
+				escalas[val] = val.Value
+				val.Value *= v
+			end
+		end
+		task.wait() -- deixa o Humanoid reescalar antes de medir
+		hrp.Anchored = true
+		local _, sz = rig:GetBoundingBox()
+		local cf = rig:GetBoundingBox()
+		-- pés no chão: o corpo encolheu pro centro, desce até encostar
+		local chao = Config.MARCA.Y - 3
+		rig:PivotTo(rig:GetPivot() - Vector3.new(0, (cf.Y - sz.Y / 2) - chao, 0))
+		obj:PivotTo(acima(0))
 	end
-	task.wait(0.6)
-	if rig.Parent then arremessar(rig, 1.2) end
-	Debris:AddItem(obj, 2.5)
+	-- esmagado: a bigorna quica de leve em cima dele
+	t0 = os.clock()
+	while rig.Parent and os.clock() - t0 < 0.9 do
+		local t = os.clock() - t0
+		obj:PivotTo(acima(math.abs(math.sin(t * 9)) * 0.6 * math.max(1 - t / 0.9, 0)))
+		task.wait()
+	end
+	-- volta ao normal num pulo (a bigorna sobe junto e cai pro lado) e sai voando
+	for val, v in escalas do val.Value = v end
+	if rig.Parent then
+		task.wait()
+		hrp.Anchored = false
+		arremessar(rig, 1.2)
+	end
+	t0 = os.clock()
+	local de = obj:GetPivot()
+	while os.clock() - t0 < 0.6 do
+		local t = os.clock() - t0
+		obj:PivotTo(de * CFrame.new(t * 6, 4 * t - 14 * t * t, 0) * CFrame.Angles(0, 0, -t * 4))
+		task.wait()
+	end
+	Debris:AddItem(obj, 1.5)
 end
 
 -- FOGUETE: o foguete surge atrás do visitante, ele é puxado pra cima e amarrado pelas Cordas (costas no Corpo,
@@ -970,7 +1012,11 @@ while true do
 			task.spawn(chuvaDeBolas, rig)
 		end
 		-- enquanto é inspecionado: olha em volta (mais comum), acena, aponta ou ri de nervoso
-		animar(rig, sortear({ Config.ANIM_OLHAR, Config.ANIM_OLHAR, Config.ANIM_TCHAU, Config.ANIM_APONTAR, Config.ANIM_RIR }), Config.TEMPO_INSPECAO)
+		-- na festa ele dança junto com a fila (antes ficava parado olhando enquanto todo mundo dançava)
+		local inspecao = evento == "festa" and sortear(Config.ANIM_DANCAS)
+			or sortear({ Config.ANIM_OLHAR, Config.ANIM_OLHAR, Config.ANIM_TCHAU, Config.ANIM_APONTAR, Config.ANIM_RIR })
+		animar(rig, inspecao, Config.TEMPO_INSPECAO)
+		if gemeo then animar(gemeo, inspecao, Config.TEMPO_INSPECAO) end
 		task.wait(Config.TEMPO_INSPECAO)
 
 		-- roleta: zona HUMANO = [0, chance]; o ponteiro para no resultado já decidido
@@ -1046,7 +1092,7 @@ while true do
 				foguete(rig, gemeo)
 			elseif saida == "bigorna" then
 				print("saida: bigorna")
-				if gemeo then task.spawn(bigorna, gemeo) end
+				if gemeo then task.spawn(bigorna, gemeo, true) end
 				bigorna(rig)
 			else
 				arremessar(rig, evento == "turbo" and Config.TURBO_VOO or nil)
