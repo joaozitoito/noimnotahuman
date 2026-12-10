@@ -692,37 +692,99 @@ local function bigorna(rig: Model)
 	Debris:AddItem(obj, 2.5)
 end
 
--- FOGUETE: o visitante é amarrado num foguete nas costas, o pavio queima e ele sobe girando até explodir.
--- Sem rig (turbo com aprovado), o foguete sobe vazio.
+-- FOGUETE: o foguete surge atrás do visitante, ele é puxado pra cima e amarrado pelas Cordas (costas no Corpo,
+-- de frente pra câmera), se debate enquanto o pavio queima e sobe girando até explodir.
+-- Sem rig (turbo com aprovado), o foguete sobe vazio. O gêmeo ganha o foguete dele.
+-- Medidas do FBX com o pivot na origem: Cordas em y 3.57 e do lado -Z; raio do Corpo ali = 1.3.
+local CORDAS_Y, RAIO_CORPO = 3.57, 1.3
+local VIRA = CFrame.Angles(0, math.pi, 0) -- o lado das Cordas (-Z do modelo) fica virado pra câmera (+Z)
 local function foguete(rig: Model?, gemeo: Model?)
+	if gemeo and gemeo.Parent then task.spawn(foguete, gemeo) end
 	local obj: PVInstance = Modelos.clonar("Foguete")
 		or peca(Enum.PartType.Cylinder, Vector3.new(10, 2.4, 2.4), Color3.fromRGB(220, 40, 40), Enum.Material.SmoothPlastic)
 	if obj:IsA("BasePart") then obj.CFrame = CFrame.Angles(0, 0, math.rad(90)) end -- cilindro em pé
 	local chama = obj:FindFirstChild("Chama", true) :: BasePart?
 	local transpChama = chama and chama.Transparency or 0
 	if chama then chama.Transparency = 1 end
-	local cf, sz
-	if rig and rig.Parent then cf, sz = rig:GetBoundingBox() else cf, sz = CFrame.new(Config.MARCA), Vector3.new(0, 6, 0) end
-	local inicio = Vector3.new(cf.X, cf.Y - sz.Y / 2 + baseDe(obj), cf.Z - 1.3) -- nas costas (o visitante olha pra +Z)
-	local giroBase = obj:GetPivot().Rotation
-	obj:PivotTo(CFrame.new(inicio) * giroBase)
+	local giroBase = obj:GetPivot().Rotation * VIRA
+
+	local preso = rig and rig.Parent and rig.PrimaryPart and rig or nil
+	local s = preso and preso:GetScale() or 1
+	-- onde o visitante fica preso, no espaço do foguete: HumanoidRootPart 0.25 abaixo do peito, costas no Corpo
+	local amarra = CFrame.new(0, CORDAS_Y - 0.25 * s, -(RAIO_CORPO + 0.5 * s)) -- olhando pra fora do foguete
+	local chao, alvoXZ
+	if preso then
+		local cf, sz = preso:GetBoundingBox()
+		chao = cf.Y - sz.Y / 2
+		alvoXZ = preso.PrimaryPart.Position
+	else
+		chao, alvoXZ = Config.MARCA.Y - 3, Config.MARCA
+	end
+	-- eixo do foguete atrás do visitante (o visitante olha pra +Z)
+	local inicio = Vector3.new(alvoXZ.X, chao + baseDe(obj), alvoXZ.Z - (RAIO_CORPO + 0.5 * s))
+	local base0 = inicio.Y - chao
+	local function cfFoguete(extra: Vector3?, escala: number?): CFrame
+		-- escalando em volta do pivot (meio do foguete): desce junto pra base ficar no chão
+		local y = (escala or 1) - 1
+		return CFrame.new(inicio + Vector3.new(0, base0 * y, 0) + (extra or Vector3.zero)) * giroBase
+	end
+
+	-- surge do chão num pulo (escala 0.2 -> 1)
+	local ehModelo = obj:IsA("Model")
+	if ehModelo then (obj :: Model):ScaleTo(0.2) end
+	obj:PivotTo(cfFoguete(nil, ehModelo and 0.2 or 1))
 	obj.Parent = workspace
-	local presos: { [Model]: CFrame } = {}
-	for _, r in { rig, gemeo } do
-		if r and r.Parent then
-			for _, p in r:GetDescendants() do
-				if p:IsA("BasePart") then p.Anchored = true end
+	Fx:FireAllClients("evento", { nome = "🚀 FOGUETE!", texto = preso and "passagem só de ida pra lua" or "ufa... subiu vazio" })
+	local t0 = os.clock()
+	while ehModelo do
+		local k = math.min((os.clock() - t0) / 0.3, 1)
+		local e = 1 + 2.7 * (k - 1) ^ 3 + 1.7 * (k - 1) ^ 2 -- easeOutBack: passa um pouco e volta
+		local esc = math.max(0.2 + 0.8 * e, 0.05)
+		;(obj :: Model):ScaleTo(esc)
+		obj:PivotTo(cfFoguete(nil, esc))
+		if k >= 1 then break end
+		task.wait()
+	end
+
+	-- puxado pra cima e amarrado: só o HumanoidRootPart fica ancorado, os membros continuam animando
+	local trilha: AnimationTrack? = nil
+	if preso then
+		local hrp = preso.PrimaryPart :: BasePart
+		hrp.Anchored = true
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		local de = preso:GetPivot()
+		t0 = os.clock()
+		while preso.Parent do
+			local k = math.min((os.clock() - t0) / 0.25, 1)
+			preso:PivotTo(de:Lerp(obj:GetPivot() * amarra, 1 - (1 - k) ^ 3))
+			if k >= 1 then break end
+			task.wait()
+		end
+		-- braços pro alto em loop: pânico
+		local hum = preso:FindFirstChildOfClass("Humanoid")
+		local animator = hum and hum:FindFirstChildOfClass("Animator")
+		if animator then
+			local a = Instance.new("Animation")
+			a.AnimationId = Config.ANIM_COMEMORAR
+			local ok, tr = pcall(animator.LoadAnimation, animator, a)
+			if ok then
+				tr.Priority = Enum.AnimationPriority.Action4
+				tr.Looped = true
+				tr:Play(0.1, 1, 1.8)
+				trilha = tr
 			end
-			presos[r] = obj:GetPivot():ToObjectSpace(r:GetPivot())
 		end
 	end
-	Fx:FireAllClients("evento", { nome = "🚀 FOGUETE!", texto = rig and "passagem só de ida pra lua" or "ufa... subiu vazio" })
-	-- pavio: treme um pouco antes de acender
-	local t0 = os.clock()
+	local function segue()
+		if preso and preso.Parent then preso:PivotTo(obj:GetPivot() * amarra) end
+	end
+
+	-- pavio: tudo treme antes de acender
+	t0 = os.clock()
 	while os.clock() - t0 < 0.9 do
-		local d = Vector3.new(rng:NextNumber(-0.08, 0.08), 0, rng:NextNumber(-0.08, 0.08))
-		obj:PivotTo(CFrame.new(inicio + d) * giroBase)
-		for r, rel in presos do if r.Parent then r:PivotTo(obj:GetPivot() * rel) end end
+		local f = 0.04 + 0.12 * (os.clock() - t0)
+		obj:PivotTo(cfFoguete(Vector3.new(rng:NextNumber(-f, f), 0, rng:NextNumber(-f, f))))
+		segue()
 		task.wait()
 	end
 	if chama then chama.Transparency = transpChama end
@@ -733,16 +795,17 @@ local function foguete(rig: Model?, gemeo: Model?)
 		if t > 2.6 then break end
 		local cfAgora = CFrame.new(inicio + Vector3.new(0, 6 * t + 22 * t * t, 0)) * CFrame.Angles(0, t * t * 9, 0) * giroBase
 		obj:PivotTo(cfAgora)
-		for r, rel in presos do if r.Parent then r:PivotTo(cfAgora * rel) end end
+		segue()
 		task.wait()
 	end
+	if trilha then trilha:Stop() end
 	local boom = Instance.new("Explosion")
 	boom.Position = obj:GetPivot().Position
 	boom.BlastPressure = 0
 	boom.DestroyJointRadiusPercent = 0
 	boom.Parent = workspace
 	obj:Destroy()
-	for r in presos do r:Destroy() end
+	if preso then preso:Destroy() end
 end
 
 -- FURA-FILA: um andarilho passa correndo pela fila e é arremessado antes de chegar na janela
