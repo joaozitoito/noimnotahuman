@@ -3,7 +3,7 @@
 O Roblox não recebe chamadas de fora, então o jogo **busca** os eventos da ponte a cada 1 s.
 
 ```
-TikTok Live → ponte (este Node) → túnel (ngrok/cloudflared) → jogo no Roblox
+TikTok Live → ponte (este Node) → túnel cloudflared (aberto pela ponte) → jogo no Roblox
 ```
 
 ## Uma vez só
@@ -19,10 +19,10 @@ TikTok Live → ponte (este Node) → túnel (ngrok/cloudflared) → jogo no Rob
 
 ## Toda live
 
-1. `iniciar-ponte.bat` (ou `npm start`). Pra testar sem live: `npm run fake`.
-2. Em outro terminal: `cloudflared tunnel --url http://localhost:3000` e copie o endereço `https://….trycloudflare.com`.
-3. Abra o jogo publicado e, no chat, digite `/ponte https://….trycloudflare.com` (só o dono do jogo pode). Fica salvo; só precisa repetir quando o endereço do túnel mudar.
-4. O terminal da ponte mostra cada comentário/presente; se o jogo parar de buscar, aparece `ALERTA: ROBLOX PAROU`.
+1. Abra o jogo.
+2. Dois cliques em `iniciar-ponte.bat`. Ele liga a ponte **e** o túnel (cloudflared) juntos, e reinicia sozinho se algum cair.
+3. Com `UNIVERSE_ID` e `ROBLOX_API_KEY` no `.env`, o endereço vai pro jogo sozinho (até 30 s). Sem eles, o `/ponte …` fica copiado: cole no chat do jogo.
+4. O terminal mostra cada comentário/presente; se o jogo parar de buscar, aparece `ALERTA: ROBLOX PAROU`.
 5. Anti-AFK: perto dos 20 min parado o jogo se reconecta sozinho (alguns segundos de carregamento).
 
 ## Como a fila lê o comentário

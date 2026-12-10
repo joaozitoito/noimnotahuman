@@ -84,7 +84,7 @@ return {
 	ESCALA_GIGANTE = 1.7,
 	ESCALA_MINI = 0.45,
 	TURBO_VOO = 2.2, -- LANÇAMENTO TURBO: reprovado voa tantas vezes mais forte
-	VOTO_TEMPO = 9, -- VOTAÇÃO DO CHAT: segundos pra comentar H ou V (o comentário do TikTok chega com atraso)
+	BOLAS = 18, -- CHOVEU BOLA
 
 	-- reação na hora a cada presente (moedas do presente, não somadas)
 	PRESENTE_TERREMOTO = 30, -- tela treme e a fila pula
@@ -94,11 +94,8 @@ return {
 	HYPE_CAI = 1, -- moedas por segundo que a barra perde
 	CAOS_VISITANTES = 3,
 
-	-- comandos do chat (qualquer um manda; a fila obedece no máximo a cada COMANDO_ESPERA s)
-	COMANDO_ESPERA = 4,
 	DICAS = { -- rodam embaixo do mural da fila
 		"comenta seu NICK do Roblox pra entrar na fila",
-		"comenta DANÇA ou PULA e a fila obedece",
 		"🎁 presente = fura-fila e roleta maluca",
 		"❤️ curtidas enchem a barra do APAGÃO",
 	},

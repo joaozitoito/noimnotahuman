@@ -387,8 +387,6 @@ avancarFila()
 -- eventos da live (ou do simulador do Studio)
 local curtidas, apagaoPorLikes = 0, false
 local hype, caos = 0, 0 -- barra de HYPE (moedas) e quantos visitantes ainda vêm com evento garantido
-local votacao: { h: number, v: number, quem: { [string]: boolean } }? = nil
-local comandoLivre = 0
 
 -- o avatar de quem é esse @ do TikTok, se já está andando na trilha
 local function rigDe(user: string): Model?
@@ -399,7 +397,7 @@ local function rigDe(user: string): Model?
 	return nil
 end
 
--- a fila inteira obedece: "danca" ou "pula"
+-- a fila inteira: "danca" ou "pula" (presente grande, MODO CAOS, FESTA)
 local function filaFaz(acao: string)
 	for _, r in fila do
 		if not r.Parent then continue end
@@ -422,22 +420,6 @@ end
 Bridge.iniciar(function(e)
 	local user = e.tiktokUser or ""
 	if e.type == "chat" then
-		local texto = (e.text or ""):lower():match("^%s*(.-)%s*$") or ""
-		-- VOTAÇÃO DO CHAT: um voto por @
-		if votacao and user ~= "" and not votacao.quem[user] then
-			local voto = (texto == "h" or texto == "humano") and "h" or ((texto == "v" or texto == "visitante") and "v" or nil)
-			if voto then
-				votacao.quem[user] = true
-				votacao[voto] += 1
-			end
-		end
-		-- comandos: qualquer um manda, a fila obedece (com respiro pra não virar bagunça parada)
-		local cmd = (texto:match("^danca") or texto:match("^dança")) and "danca" or (texto:match("^pula") and "pula" or nil)
-		if cmd and os.clock() >= comandoLivre then
-			comandoLivre = os.clock() + Config.COMANDO_ESPERA
-			filaFaz(cmd)
-			mural(user, cmd == "danca" and " mandou a fila DANÇAR 💃" or " mandou a fila PULAR 🦘")
-		end
 		local pos = Queue.comentar(user, e.text or "")
 		if pos then mural(user, " entrou na fila (#" .. (#fila + pos) .. ")") end
 	elseif e.type == "gift" then
@@ -467,7 +449,7 @@ Bridge.iniciar(function(e)
 	end
 end)
 
--- medidores na tela (curtidas até o apagão, HYPE, votos); manda sempre: quem entra no meio (anti-AFK) já recebe
+-- medidores na tela (curtidas até o apagão, HYPE); manda sempre: quem entra no meio (anti-AFK) já recebe
 task.spawn(function()
 	while true do
 		task.wait(0.5)
@@ -485,7 +467,6 @@ task.spawn(function()
 			hype = hype,
 			metaHype = Config.HYPE_META,
 			caos = caos,
-			votos = votacao and { h = votacao.h, v = votacao.v } or nil,
 		})
 	end
 end)
@@ -515,7 +496,7 @@ sincronizarFila()
 task.wait(1)
 
 -- eventos aleatórios do ciclo (Config.EVENTO_CHANCE); o cliente mostra a faixa e os efeitos
-local EVENTOS = { "pergunta", "apagao", "maluca", "furafila", "votacao", "votacao", "gigante", "mini", "festa", "turbo" }
+local EVENTOS = { "pergunta", "apagao", "maluca", "furafila", "gigante", "mini", "festa", "turbo", "gemeo", "invisivel", "bolas" }
 local ultimoEvento
 local function sortearEvento(): string?
 	local emCaos = caos > 0
@@ -548,6 +529,38 @@ local function mudarTamanho(rig: Model, alvo: number)
 		rig:PivotTo(rig:GetPivot() + Vector3.new(0, (s - antes) * 3, 0)) -- quadril fica ~3 studs acima do chão
 		antes = s
 		task.wait(0.04)
+	end
+end
+
+-- CHOVEU BOLA: bolas coloridas caem quicando em cima do visitante (somem sozinhas)
+local function chuvaDeBolas(rig: Model)
+	local base = rig.PrimaryPart and rig.PrimaryPart.Position or Config.MARCA
+	for _ = 1, Config.BOLAS do
+		local b = Instance.new("Part")
+		b.Shape = Enum.PartType.Ball
+		b.Size = Vector3.one * rng:NextNumber(0.8, 1.6)
+		b.Color = Color3.fromHSV(rng:NextNumber(), 0.8, 1)
+		b.Material = Enum.Material.SmoothPlastic
+		b.CustomPhysicalProperties = PhysicalProperties.new(0.3, 0.3, 0.8)
+		b.Position = base + Vector3.new(rng:NextNumber(-4, 4), rng:NextNumber(14, 22), rng:NextNumber(-3, 3))
+		b.Parent = workspace
+		Debris:AddItem(b, 5)
+		task.wait(0.06)
+	end
+end
+
+-- CADÊ O VISITANTE?: some por um instante e volta
+local function sumir(rig: Model, dur: number)
+	local antes = {}
+	for _, p in rig:GetDescendants() do
+		if (p:IsA("BasePart") or p:IsA("Decal")) and p.Transparency < 1 then
+			antes[p] = p.Transparency
+			p.Transparency = 1
+		end
+	end
+	task.wait(dur)
+	for p, t in antes do
+		if p.Parent then p.Transparency = t end
 	end
 end
 
@@ -593,6 +606,18 @@ while true do
 			Fx:FireAllClients("evento", { nome = "TAMANHO DE BOLSO!", texto = "alguém encolheu o visitante" })
 			mudarTamanho(rig, Config.ESCALA_MINI)
 		end
+		-- GÊMEO SUSPEITO: uma cópia aparece do lado e tem o mesmo destino
+		local gemeo: Model? = nil
+		if evento == "gemeo" then
+			Fx:FireAllClients("evento", { nome = "GÊMEO SUSPEITO!", texto = "dois iguais? humano não faz isso" })
+			local g = rig:Clone()
+			local pl = g:FindFirstChild("Plaquinha", true)
+			if pl then pl:Destroy() end
+			g:PivotTo(rig:GetPivot() * CFrame.new(2.6, 0, 0))
+			g.Parent = pasta
+			g.PrimaryPart:SetNetworkOwner(nil)
+			gemeo = g
+		end
 		if evento == "pergunta" then
 			-- PERGUNTA DE SEGURANÇA: a faixa pergunta, o visitante responde besteira
 			local q = sortear(Config.PERGUNTAS)
@@ -602,8 +627,10 @@ while true do
 		else
 			balao(rig, sortear(Config.FALAS_CHEGADA), Config.TEMPO_SCAN + 1.6)
 		end
-		-- chega fazendo uma pose/emote aleatório pra câmera
-		animar(rig, sortear(Config.ANIM_CHEGADA), Config.TEMPO_SCAN + 1)
+		-- chega fazendo uma pose/emote aleatório pra câmera (o gêmeo imita)
+		local pose = sortear(Config.ANIM_CHEGADA)
+		animar(rig, pose, Config.TEMPO_SCAN + 1)
+		if gemeo then animar(gemeo, pose, Config.TEMPO_SCAN + 1) end
 
 		-- na janela o nome já está na ficha do HUD: some a plaquinha
 		local placa = rig:FindFirstChild("Plaquinha", true)
@@ -632,6 +659,12 @@ while true do
 			Fx:FireAllClients("evento", { nome = "FESTA NA FILA!", texto = "solta o som, porteiro" })
 			Fx:FireAllClients("festa", { dur = Config.TEMPO_INSPECAO + 1 })
 			filaFaz("danca")
+		elseif evento == "invisivel" then
+			Fx:FireAllClients("evento", { nome = "CADÊ O VISITANTE?", texto = "sumiu na frente da câmera" })
+			task.spawn(sumir, rig, 1.6)
+		elseif evento == "bolas" then
+			Fx:FireAllClients("evento", { nome = "CHOVEU BOLA!", texto = "quem jogou isso?" })
+			task.spawn(chuvaDeBolas, rig)
 		end
 		-- enquanto é inspecionado: olha em volta (mais comum), acena, aponta ou ri de nervoso
 		animar(rig, sortear({ Config.ANIM_OLHAR, Config.ANIM_OLHAR, Config.ANIM_TCHAU, Config.ANIM_APONTAR, Config.ANIM_RIR }), Config.TEMPO_INSPECAO)
@@ -639,21 +672,7 @@ while true do
 
 		-- roleta: zona HUMANO = [0, chance]; o ponteiro para no resultado já decidido
 		local c = laudo.chance
-		if evento == "votacao" then
-			-- VOTAÇÃO DO CHAT: H ou V decide (empate ou ninguém votou = fica o laudo; presente garantido continua garantido)
-			votacao = { h = 0, v = 0, quem = {} }
-			Fx:FireAllClients("evento", { nome = "VOTAÇÃO DO CHAT!", texto = "comenta H = humano · V = visitante" })
-			Fx:FireAllClients("votacao", { tempo = Config.VOTO_TEMPO })
-			animar(rig, Config.ANIM_OLHAR, Config.VOTO_TEMPO)
-			task.wait(Config.VOTO_TEMPO)
-			local h, v = votacao.h, votacao.v
-			votacao = nil
-			Fx:FireAllClients("votacao", { fim = true, h = h, v = v })
-			if h + v > 0 then
-				c = math.clamp(h / (h + v), 0.05, 0.95)
-				aprovado = moedas >= Config.PRESENTE_GARANTIDO or h > v or (h == v and aprovado)
-			end
-		elseif evento == "turbo" then
+		if evento == "turbo" then
 			Fx:FireAllClients("evento", { nome = "LANÇAMENTO TURBO!", texto = "se reprovar, vai pra lua" })
 		end
 		local alvo
@@ -685,7 +704,14 @@ while true do
 			task.spawn(function()
 				-- passinho do Jamal: dança ali e sai de cena ainda dançando (a dança fica por cima do andar)
 				animar(rig, Config.ANIM_APROVADO)
+				if gemeo then animar(gemeo, Config.ANIM_APROVADO) end
 				task.wait(Config.TEMPO_VEREDITO)
+				if gemeo then
+					task.spawn(function()
+						andar(gemeo, Config.PORTA + Vector3.new(0, 0, -3))
+						gemeo:Destroy()
+					end)
+				end
 				andar(rig, Config.PORTA)
 				rig:Destroy()
 			end)
@@ -695,6 +721,7 @@ while true do
 			if fila[1] then animar(fila[1], Config.ANIM_RIR, 2) end
 			task.wait(Config.FREEZE) -- freeze frame: segura um instante antes do impulso
 			arremessar(rig, evento == "turbo" and Config.TURBO_VOO or nil)
+			if gemeo then arremessar(gemeo, evento == "turbo" and Config.TURBO_VOO or nil) end
 		end
 		task.wait(Config.TEMPO_VEREDITO)
 	end

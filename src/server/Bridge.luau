@@ -33,10 +33,6 @@ local function simular(aoEvento: (Evento) -> ())
 			aoEvento({ type = "like", tiktokUser = quem, likeCount = rng:NextInteger(5, 60) })
 		elseif r < 0.35 then
 			aoEvento({ type = "follow", tiktokUser = quem })
-		elseif r < 0.55 then
-			-- comandos e votos (testa DANÇA/PULA e a VOTAÇÃO DO CHAT)
-			local cmds = { "dança", "pula", "h", "v", "H", "humano" }
-			aoEvento({ type = "chat", tiktokUser = quem, text = cmds[rng:NextInteger(1, #cmds)] })
 		else
 			aoEvento({ type = "chat", tiktokUser = quem, text = textos[rng:NextInteger(1, #textos)] })
 		end

@@ -15,6 +15,10 @@ if (fs.existsSync(envPath)) {
   }
 }
 
+// erro solto não derruba a ponte no meio da live (o .bat ainda reinicia se cair de vez)
+process.on("uncaughtException", (err) => console.log("Erro (a ponte continua):", err?.message || err));
+process.on("unhandledRejection", (err) => console.log("Erro (a ponte continua):", err?.message || err));
+
 const FAKE = process.argv.includes("--fake");
 const PORT = Number(process.env.PORT || 3000);
 const SECRET = process.env.SECRET || "";
@@ -66,7 +70,7 @@ setInterval(() => {
 
 // --- origem dos eventos ---
 if (FAKE) {
-  const nicks = ["Roblox", "builderman", "rafaelcpret", "kkkkk entra eu", "nick_que_nao_existe_123", "Shedletsky", "@stickmasterluke", "oi", "dança", "pula", "h", "v"];
+  const nicks = ["Roblox", "builderman", "rafaelcpret", "kkkkk entra eu", "nick_que_nao_existe_123", "Shedletsky", "@stickmasterluke", "oi"];
   const quem = () => "fake_" + Math.floor(Math.random() * 40);
   setInterval(() => {
     const r = Math.random();
@@ -119,4 +123,84 @@ if (FAKE) {
     setTimeout(conectar, 5000);
   });
   conectar();
+}
+
+// --- túnel automático: abre o cloudflared, pega o endereço e entrega pro jogo sozinho ---
+// Com ROBLOX_API_KEY + UNIVERSE_ID no .env, grava o endereço no DataStore "Ponte" (o mesmo do /ponte);
+// o jogo lê de 30 em 30 s. Sem chave: copia "/ponte <url>" pra colar no chat, como antes.
+const { spawn } = require("child_process");
+const crypto = require("crypto");
+
+async function entregarUrl(url) {
+  const chave = process.env.ROBLOX_API_KEY;
+  const universo = process.env.UNIVERSE_ID;
+  if (!chave || !universo) {
+    const cmd = "/ponte " + url;
+    const clip = spawn("clip");
+    clip.on("error", () => {});
+    clip.stdin.on("error", () => {});
+    clip.stdin.end(cmd);
+    console.log(`\n  COPIADO! Cole no chat do jogo:  ${cmd}\n  (com ROBLOX_API_KEY e UNIVERSE_ID no .env isso fica automático)\n`);
+    return;
+  }
+  const corpo = JSON.stringify(url);
+  const md5 = crypto.createHash("md5").update(corpo).digest("base64");
+  const api = `https://apis.roblox.com/datastores/v1/universes/${universo}/standard-datastores/datastore/entries/entry?datastoreName=Ponte&entryKey=url`;
+  for (let tentativa = 1; tentativa <= 5; tentativa++) {
+    try {
+      const r = await fetch(api, { method: "POST", headers: { "x-api-key": chave, "content-type": "application/json", "content-md5": md5 }, body: corpo });
+      if (r.ok) {
+        console.log(`\n  ENDEREÇO ENTREGUE PRO JOGO: ${url}\n  (o jogo pega sozinho em até 30 s; não precisa colar nada)\n`);
+        return;
+      }
+      console.log(`Roblox recusou o endereço (HTTP ${r.status}): ${await r.text()}`);
+    } catch (err) {
+      console.log("Falhou mandar o endereço pro Roblox:", err?.message || err);
+    }
+    await new Promise((ok) => setTimeout(ok, 10000));
+  }
+}
+
+if (process.env.TUNEL !== "0") {
+  const caminhos = [
+    "cloudflared",
+    path.join(process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", "cloudflared", "cloudflared.exe"),
+    path.join(process.env.ProgramFiles || "C:\\Program Files", "cloudflared", "cloudflared.exe"),
+  ];
+  let qual = 0;
+  let tunel = null;
+  const abrirTunel = () => {
+    const cf = spawn(caminhos[qual], ["tunnel", "--url", `http://localhost:${PORT}`]);
+    tunel = cf;
+    let abriu = false;
+    let achou = false;
+    const ler = (buf) => {
+      const m = String(buf).match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+      if (m && !achou) {
+        achou = true;
+        entregarUrl(m[0]);
+      }
+    };
+    cf.stdout.on("data", ler);
+    cf.stderr.on("data", ler);
+    cf.on("spawn", () => {
+      abriu = true;
+      console.log("Abrindo o túnel... (o endereço sai em alguns segundos)");
+    });
+    cf.on("error", (err) => {
+      if (!abriu && qual < caminhos.length - 1) {
+        qual++;
+        abrirTunel();
+      } else if (!abriu) {
+        console.log("Não achei o cloudflared. Instale com: winget install Cloudflare.cloudflared");
+      }
+    });
+    cf.on("exit", () => {
+      if (!abriu) return;
+      console.log("Túnel fechou. Abrindo outro em 5 s...");
+      setTimeout(abrirTunel, 5000);
+    });
+  };
+  abrirTunel();
+  process.on("exit", () => tunel?.kill());
 }

@@ -1,5 +1,5 @@
 -- Interação com a live: faixa grande a cada presente, medidores (curtidas até o APAGÃO e HYPE),
--- mural "entrou na fila / mandou dançar / seguiu", dicas do que comentar, painel da VOTAÇÃO DO CHAT
+-- mural "entrou na fila / seguiu", dicas do que comentar
 -- e os efeitos rápidos (brilho em quem mandou presente, terremoto, festa).
 -- Tudo dentro da área 9:16, longe da faixa direita (botões do TikTok).
 local Players = game:GetService("Players")
@@ -11,7 +11,6 @@ local camera = workspace.CurrentCamera
 local rng = Random.new()
 
 local VERDE = Color3.fromRGB(60, 255, 120)
-local VERMELHO = Color3.fromRGB(255, 50, 50)
 local OURO = Color3.fromRGB(255, 205, 60)
 local ROSA = Color3.fromRGB(255, 80, 160)
 local FUNDO = Color3.fromRGB(10, 14, 20)
@@ -219,36 +218,6 @@ local function proximoPresente()
 	mostrando = false
 end
 
--- ===== painel da VOTAÇÃO DO CHAT (acima do laudo, some antes da roleta) =====
-local voto = caixa(area, UDim2.fromScale(0.06, 0.585), UDim2.fromScale(0.8, 0.085))
-voto.Visible = false
-voto.ZIndex = 25
-local votoTitulo = texto(voto, UDim2.fromScale(0.04, 0.04), UDim2.fromScale(0.92, 0.4), Color3.new(1, 1, 1))
-votoTitulo.ZIndex = 26
-local votoBarra = caixa(voto, UDim2.fromScale(0.04, 0.5), UDim2.fromScale(0.92, 0.42))
-votoBarra.BackgroundColor3 = VERMELHO
-votoBarra.BackgroundTransparency = 0
-votoBarra.ZIndex = 26
-local votoH = Instance.new("Frame")
-votoH.BackgroundColor3 = VERDE
-votoH.BorderSizePixel = 0
-votoH.Size = UDim2.fromScale(0.5, 1)
-votoH.ZIndex = 27
-local vc = Instance.new("UICorner")
-vc.CornerRadius = UDim.new(0.3, 0)
-vc.Parent = votoH
-votoH.Parent = votoBarra
-local votoPlacar = texto(votoBarra, UDim2.fromScale(0.03, 0.05), UDim2.fromScale(0.94, 0.9), Color3.new(1, 1, 1))
-votoPlacar.ZIndex = 28
-local votoEscala = escala(voto)
-local votoAte, votoVez = 0, 0
-
-local function placar(h: number, v: number)
-	local total = h + v
-	tween(votoH, 0.25, { Size = UDim2.fromScale(total > 0 and h / total or 0.5, 1) })
-	votoPlacar.Text = "HUMANO " .. h .. "   ×   " .. v .. " VISITANTE"
-end
-
 -- ===== efeitos rápidos =====
 local function brilho(rig: Model)
 	if not rig or not rig.Parent then return end
@@ -326,31 +295,6 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		terremoto()
 	elseif tipo == "festa" then
 		task.spawn(festa, dados.dur or 4)
-	elseif tipo == "votacao" then
-		votoVez += 1
-		local minha = votoVez
-		if dados.fim then
-			local h, v = dados.h or 0, dados.v or 0
-			placar(h, v)
-			votoTitulo.Text = (h + v == 0) and "NINGUÉM VOTOU 😴" or (h > v and "O CHAT DECIDIU: HUMANO" or (v > h and "O CHAT DECIDIU: VISITANTE" or "EMPATE! A ROLETA DECIDE"))
-			votoTitulo.TextColor3 = h > v and VERDE or (v > h and VERMELHO or OURO)
-			pop(votoEscala, 1.3, 0.3)
-			task.delay(1.2, function()
-				if votoVez == minha then voto.Visible = false end
-			end)
-		else
-			votoAte = os.clock() + (dados.tempo or Config.VOTO_TEMPO)
-			votoTitulo.TextColor3 = Color3.new(1, 1, 1)
-			placar(0, 0)
-			voto.Visible = true
-			pop(votoEscala, 0.3, 0.35)
-			task.spawn(function()
-				while votoVez == minha and os.clock() < votoAte do
-					votoTitulo.Text = "⏱ " .. math.ceil(votoAte - os.clock()) .. "  ·  COMENTA  H  ou  V"
-					task.wait(0.2)
-				end
-			end)
-		end
 	elseif tipo == "medidores" then
 		local c, mc = dados.curtidas or 0, math.max(dados.metaCurtidas or 1, 1)
 		tween(likeCheio, 0.4, { Size = UDim2.fromScale(math.clamp(c / mc, 0, 1), 1) })
@@ -366,6 +310,5 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 			hypeCheio.BackgroundColor3 = OURO
 			if h / mh > 0.75 then hypeEscala.Scale = 1 + math.sin(os.clock() * 12) * 0.05 else hypeEscala.Scale = 1 end
 		end
-		if dados.votos and voto.Visible then placar(dados.votos.h, dados.votos.v) end
 	end
 end)

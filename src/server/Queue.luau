@@ -80,15 +80,12 @@ local function tirarDaReserva(user: string): boolean
 	return false
 end
 
--- palavras do chat que são comando/voto, não nick (não vira avatar de um "danca" qualquer do Roblox)
-local RESERVADAS = { danca = true, ["dança"] = true, pula = true, h = true, v = true, humano = true, visitante = true }
-
 -- comentário: tenta o nick, vincula e entra (uma vez só, respeitando o cooldown).
 -- Devolve o lugar na fila quando a pessoa acabou de entrar (pro mural "entrou na fila").
 function Queue.comentar(user: string, texto: string): number?
 	if user == "" then return nil end
 	local t = (texto or ""):match("^%s*(.-)%s*$"):gsub("^@", "")
-	if Queue.pareceNick(t) and not RESERVADAS[t:lower()] then
+	if Queue.pareceNick(t) then
 		local r = resolver(t)
 		if r then
 			vinculo[user] = r
