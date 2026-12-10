@@ -794,6 +794,9 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		esconderTudo()
 		return
 	end
+	-- só laudo/roleta/veredito cancelam a animação anterior: os "medidores" chegam a cada 0,5 s
+	-- e cortavam a roleta no meio do giro (ela parava fora do alvo e ficava na tela)
+	if tipo ~= "laudo" and tipo ~= "roleta" and tipo ~= "veredito" then return end
 	giro += 1
 	local meu = giro
 
