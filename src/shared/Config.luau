@@ -99,8 +99,13 @@ return {
 	-- reação na hora a cada presente (moedas do presente, não somadas)
 	PRESENTE_TERREMOTO = 30, -- tela treme e a fila pula
 	PRESENTE_CHUVA = 500, -- chuva de ouro na hora
+	-- degraus por presente (vale o maior que couber; os de baixo continuam: fura-fila, maluca, terremoto)
+	PRESENTE_DRONE = 10, -- DRONE escaneia o próximo visitante da janela
 	PRESENTE_UFO = 20, -- UFO abduz quem está na janela e quem mandou rouba a vez
+	PRESENTE_METEORO = 50, -- METEORO cai na fila na hora
 	PRESENTE_ROLO = 100, -- ROLO COMPRESSOR atropela a fila inteira
+	PRESENTE_CATAPULTA = 199, -- quem está na janela sai de CATAPULTA no veredito (aprovado ou não)
+	PRESENTE_FOGUETE = 299, -- quem está na janela sai de FOGUETE no veredito
 	-- presente caro (um só, não somado) toca cinemática dedicada; cada degrau = mais longa e mais exagerada
 	CINEMATICA_NIVEIS = {
 		{ min = 500, dur = 6 },
@@ -116,8 +121,12 @@ return {
 	DICAS = { -- rodam embaixo do mural da fila
 		"comenta seu NICK do Roblox pra entrar na fila",
 		"🎁 presente = fura-fila e roleta maluca",
+		"🚁 10 moedas = DRONE escaneia o próximo",
 		"🛸 20 moedas = UFO rouba a vez de quem tá na janela",
+		"☄️ 50 moedas = METEORO na fila",
 		"🚧 100 moedas = ROLO COMPRESSOR na fila",
+		"🪨 199 moedas = CATAPULTA em quem tá na janela",
+		"🚀 299 moedas = FOGUETE em quem tá na janela",
 		"❤️ curtidas enchem a barra do APAGÃO",
 	},
 

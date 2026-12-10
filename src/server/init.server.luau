@@ -414,7 +414,12 @@ local function chaoEm(pos: Vector3): number
 end
 
 -- UFO: desce em cima de quem está na janela, puxa ele no feixe e vai embora (ele perde a vez)
-local ufoDe: string? = nil -- @ de quem mandou; o ciclo abduz o próximo que chegar na janela
+-- @ de quem mandou, em ordem; o ciclo abduz o próximo que chegar na janela (dois presentes juntos = dois UFOs)
+local ufoFila: { string } = {}
+-- presentes que mudam o próximo da janela (drone) ou a saída de quem está nela (catapulta/foguete), em ordem
+local dronePedidos: { string } = {}
+local saidaPedidas: { { saida: string, quem: string } } = {}
+local meteoro: (Model, string?) -> () -- definido mais abaixo; o presente de 50 chama antes
 local function abduzir(rig: Model, quem: string)
 	local raiz = rig.PrimaryPart
 	if not raiz then return end
@@ -461,6 +466,7 @@ local function abduzir(rig: Model, quem: string)
 			task.wait()
 		end
 	end
+	Fx:FireAllClients("ufo", { pos = base, dur = 4.2 }) -- câmera de baixo: disco, feixe e ele subindo
 	mover(alto, parado, 1.2)
 	feixe.Transparency = 0.55
 	balao(rig, "ME SOLTAAA", 2)
@@ -481,6 +487,8 @@ local function roloCompressor(quem: string)
 	if rolando then return end
 	rolando = true
 	Fx:FireAllClients("evento", { nome = "🚧 ROLO COMPRESSOR!", texto = "@" .. filtrar(quem) .. " passou o rolo na fila" })
+	-- câmera do lado da trilha acompanhando o rolo: da janela ele passava escondido atrás do visitante
+	local proxCam = 0
 	Fx:FireAllClients("terremoto", {})
 	-- modelo do Blender (rolo na frente, -Z, que é pra onde ele anda); sem ele, o de peças simples
 	local modelo = Modelos.clonar("Rolo")
@@ -502,6 +510,13 @@ local function roloCompressor(quem: string)
 	while true do
 		local t = math.min((os.clock() - t0) / dur, 1)
 		local z = z0 + (z1 - z0) * t
+		if os.clock() >= proxCam then
+			proxCam = os.clock() + 0.25
+			Fx:FireAllClients("fixo", {
+				cf = CFrame.lookAt(Vector3.new(8, 5, z + 9), Vector3.new(0, 2, z - 2)),
+				fov = 70, dur = 3.6,
+			})
+		end
 		if modelo and tambor then
 			-- o tambor (z -2,4 no modelo) fica no z do atropelo e gira conforme anda (raio 2,5)
 			local pivo = CFrame.new(0, chao, z + 2.4)
@@ -592,10 +607,23 @@ Bridge.iniciar(function(e)
 			filaFaz("pula")
 		end
 		if moedas >= Config.PRESENTE_CHUVA then Fx:FireAllClients("chuva", { preco = moedas }) end
-		if moedas >= Config.PRESENTE_ROLO then
+		-- degrau do presente: vale o maior que couber
+		local nome = "@" .. filtrar(user)
+		if moedas >= Config.PRESENTE_FOGUETE then
+			table.insert(saidaPedidas, { saida = "foguete", quem = user })
+			Fx:FireAllClients("evento", { nome = "🚀 FOGUETE PEDIDO!", texto = nome .. " vai mandar o da janela pra lua" })
+		elseif moedas >= Config.PRESENTE_CATAPULTA then
+			table.insert(saidaPedidas, { saida = "catapulta", quem = user })
+			Fx:FireAllClients("evento", { nome = "CATAPULTA PEDIDA!", texto = nome .. " mandou catapultar o da janela" })
+		elseif moedas >= Config.PRESENTE_ROLO then
 			task.spawn(roloCompressor, user)
+		elseif moedas >= Config.PRESENTE_METEORO then
+			local alvo = fila[1]
+			if alvo then task.spawn(meteoro, alvo, user) end
 		elseif moedas >= Config.PRESENTE_UFO then
-			ufoDe = user
+			table.insert(ufoFila, user)
+		elseif moedas >= Config.PRESENTE_DRONE then
+			table.insert(dronePedidos, user)
 		end
 	elseif e.type == "like" then
 		local antes = curtidas
@@ -851,7 +879,7 @@ local function alcapao(rig: Model, copia: boolean?)
 end
 
 -- CATAPULTA: surge atrás dele, ele vai parar na concha, o braço gira e lança ele pro quintal
-local function catapulta(rig: Model, copia: boolean?)
+local function catapulta(rig: Model, copia: boolean?, quem: string?)
 	local hrp = rig.PrimaryPart :: BasePart
 	local obj = Modelos.clonar("Catapulta")
 	local p = hrp.Position
@@ -867,7 +895,7 @@ local function catapulta(rig: Model, copia: boolean?)
 	obj.Parent = workspace
 	if not copia then
 		Fx:FireAllClients("foco", { rig = rig, dur = 2.6 })
-		Fx:FireAllClients("evento", { nome = "CATAPULTA!", texto = "voo só de ida pro quintal" })
+		Fx:FireAllClients("evento", { nome = "CATAPULTA!", texto = quem and ("@" .. filtrar(quem) .. " mandou catapultar!") or "voo só de ida pro quintal" })
 	end
 	-- sobe do chão atrás dele
 	local t0 = os.clock()
@@ -1136,11 +1164,11 @@ local function gaiola(rig: Model): () -> ()
 end
 
 -- METEORO: risca o céu, cai do lado dele, abre cratera com brasa, terremoto e ele pula de susto
-local function meteoro(rig: Model)
+function meteoro(rig: Model, quem: string?)
 	local obj = Modelos.clonar("Meteoro")
 	local hrp = rig.PrimaryPart :: BasePart
 	if not obj or not hrp then return end
-	local lado = rng:NextNumber() < 0.5 and -1 or 1
+	local lado = -1 -- lado esquerdo da tela: no direito a grade de itens tampava a cratera
 	-- atrás e um pouco do lado: a tela 9:16 é estreita, mais pro lado ficava fora do quadro
 	local p = hrp.Position + Vector3.new(lado * 3.5, 0, -8)
 	local centro = CFrame.new(p.X, chaoEm(p) + 0.1, p.Z)
@@ -1162,7 +1190,15 @@ local function meteoro(rig: Model)
 	local de = Vector3.new(-lado * 8, 70, -10)
 	local ate = Vector3.new(0, -5.1, 0) -- a pedra fica a ~5,4 do chão no modelo (escala 0,6): afunda até encostar
 	obj.Parent = workspace
-	Fx:FireAllClients("evento", { nome = "METEORO!", texto = "passou raspando" })
+	Fx:FireAllClients("evento", { nome = "☄️ METEORO!", texto = quem and ("@" .. filtrar(quem) .. " jogou um meteoro") or "passou raspando" })
+	if quem then
+		filaFaz("pula") -- presente: a fila inteira pula de susto
+		-- fora do ciclo o alvo está na fila, longe da janela: câmera do lado mostrando a queda
+		Fx:FireAllClients("fixo", {
+			cf = CFrame.lookAt(centro.Position + Vector3.new(9, 6, 9), centro.Position + Vector3.new(0, 2, 0)),
+			fov = 70, dur = 2.8,
+		})
+	end
 	local t0 = os.clock()
 	while os.clock() - t0 < 0.7 do
 		local k = (os.clock() - t0) / 0.7
@@ -1211,7 +1247,7 @@ local function meteoro(rig: Model)
 end
 
 -- DRONE: desce do lado da cabeça dele, liga o feixe de scan e varre durante a inspeção, depois vai embora
-local function drone(rig: Model, dur: number)
+local function drone(rig: Model, dur: number, quem: string?)
 	local obj = Modelos.clonar("Drone")
 	local hrp = rig.PrimaryPart :: BasePart
 	if not obj or not hrp then return end
@@ -1241,7 +1277,7 @@ local function drone(rig: Model, dur: number)
 		end
 	end
 	obj.Parent = workspace
-	Fx:FireAllClients("evento", { nome = "DRONE DE SEGURANÇA", texto = "escaneando de pertinho" })
+	Fx:FireAllClients("evento", { nome = "🚁 DRONE DE SEGURANÇA", texto = quem and ("@" .. filtrar(quem) .. " mandou escanear") or "escaneando de pertinho" })
 	local t0 = os.clock()
 	-- chega de cima
 	while os.clock() - t0 < 0.6 do
@@ -1314,6 +1350,9 @@ while true do
 		if evento then print("evento:", evento) end -- pra conferir no Output se o diretor está sorteando
 		if moedas >= Config.PRESENTE_MALUCA then evento = "maluca" end -- presente: a roleta dele endoida
 		if apagaoPorLikes then evento, apagaoPorLikes = "apagao", false end
+		local droneDe = table.remove(dronePedidos, 1)
+		if droneDe and evento == "drone" then evento = nil end -- não sobe dois drones
+		local saidaForcada = table.remove(saidaPedidas, 1)
 		Fx:FireAllClients("chegada", { rig = rig })
 		andar(rig, Config.MARCA)
 		if not entradas[rig] and humanoEsperando() then
@@ -1363,7 +1402,7 @@ while true do
 
 		-- holograma azul na plataforma enquanto o laudo termina de chegar
 		Fx:FireAllClients("scan", { rig = rig })
-		if evento == "drone" then task.spawn(drone, rig, Config.TEMPO_SCAN + Config.TEMPO_INSPECAO) end
+		if evento == "drone" or droneDe then task.spawn(drone, rig, Config.TEMPO_SCAN + Config.TEMPO_INSPECAO, droneDe) end
 		local espera = os.clock() + math.max(Config.TEMPO_SCAN, 2)
 		task.wait(Config.TEMPO_SCAN)
 		while not laudos[rig] and os.clock() < espera do task.wait(0.1) end
@@ -1427,16 +1466,19 @@ while true do
 			task.wait(Config.TEMPO_APAGAO)
 		end
 
-		if ufoDe and not (entradas[rig] and entradas[rig].tiktokUser == ufoDe) then
+		local iUfo = nil
+		for i, u in ufoFila do
+			if not (entradas[rig] and entradas[rig].tiktokUser == u) then iUfo = i break end
+		end
+		if iUfo then
 			-- presente de UFO: bem na hora do veredito, quem está na janela é abduzido e perde a vez
 			-- (quem mandou já furou a fila com o presente; se for ele na janela, o UFO espera o próximo)
-			local quem = ufoDe :: string
-			ufoDe = nil
+			local quem = table.remove(ufoFila, iUfo) :: string
 			local entrada = entradas[rig]
 			entradas[rig] = nil
 			if entrada then Queue.saiu(entrada.tiktokUser) end
-			Fx:FireAllClients("scan", {}) -- some a HUD e a câmera fecha nele
 			if soltarGaiola then soltarGaiola() end
+			Fx:FireAllClients("scan", {}) -- esconde a roleta e o HUD do julgamento (a câmera de baixo vem no abduzir)
 			abduzir(rig, quem)
 			task.wait(1)
 			continue
@@ -1450,7 +1492,18 @@ while true do
 		if entrada then Queue.saiu(entrada.tiktokUser) end
 		print(aprovado and "HUMANO" or "VISITANTE", laudo.roblox, laudo.preco, laudo.classe, math.floor(c * 100) .. "%")
 
-		if aprovado then
+		if saidaForcada then
+			-- presente de catapulta/foguete: sai assim mesmo aprovado (quem mandou manda)
+			print("saida pedida:", saidaForcada.saida)
+			balao(rig, aprovado and "MAS EU PASSEI!!" or "NÃÃÃO", 2)
+			task.wait(Config.FREEZE + 0.4)
+			if saidaForcada.saida == "foguete" then
+				foguete(rig, gemeo)
+			else
+				if gemeo then task.spawn(catapulta, gemeo, true) end
+				catapulta(rig, false, saidaForcada.quem)
+			end
+		elseif aprovado then
 			if evento == "turbo" then task.spawn(foguete, nil, nil) end
 			balao(rig, sortear(Config.FALAS_APROVADO), Config.TEMPO_VEREDITO)
 			task.spawn(function()

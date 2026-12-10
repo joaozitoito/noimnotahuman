@@ -27,7 +27,7 @@ local function simular(aoEvento: (Evento) -> ())
 		local quem = "sim_" .. rng:NextInteger(1, 25)
 		local r = rng:NextNumber()
 		if r < 0.12 then
-			local presentes = { { 1, "Rose" }, { 1, "Rose" }, { 1, "TikTok" }, { 5, "Finger Heart" }, { 30, "Doughnut" }, { 99, "Paper Crane" }, { 500, "Money Gun" }, { 1000, "Galaxy" }, { 29999, "Lion" } }
+			local presentes = { { 1, "Rose" }, { 1, "Rose" }, { 1, "TikTok" }, { 5, "Finger Heart" }, { 30, "Doughnut" }, { 10, "Drone" }, { 20, "UFO" }, { 50, "Meteoro" }, { 99, "Paper Crane" }, { 100, "Rolo" }, { 199, "Catapulta" }, { 299, "Foguete" }, { 500, "Money Gun" }, { 1000, "Galaxy" }, { 29999, "Lion" } }
 			local p = presentes[rng:NextInteger(1, #presentes)]
 			aoEvento({ type = "gift", tiktokUser = quem, coins = p[1], giftName = p[2] })
 		elseif r < 0.3 then

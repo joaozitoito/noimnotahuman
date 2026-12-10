@@ -19,7 +19,8 @@ local VARIAS = { scan = 2, laudo = 2, heroi = 2 } -- chegada: a câmera baixa pe
 local ultimaVar: { [string]: number } = {}
 local plano, rig, inicio, corte, var = "base", nil :: Model?, 0, false, 1
 local vez = 0
-local ancora: Vector3? = nil -- onde o foguete saiu (plano "foguete")
+local ancora: Vector3? = nil
+local fixoCF: CFrame?, fixoFov = nil, 70 -- plano "fixo": o servidor manda a câmera pronta (rolo compressor) -- onde o foguete saiu (plano "foguete")
 local function mudar(novo: string, r: Model?, cortar: boolean, dura: number?)
 	plano, rig, inicio, corte = novo, r or rig, os.clock(), cortar
 	local n = VARIAS[novo] or 1
@@ -38,6 +39,11 @@ end
 -- onde a câmera quer estar agora. O visitante olha pra janela (+Z), então "na frente" é +Z.
 -- Os alvos ficam acima do quadril: o avatar desce na tela 9:16 e a cabeça não fica atrás da ficha do HUD.
 local function desejado(): (CFrame, number)
+	if plano == "fixo" and fixoCF then return fixoCF, fixoFov end
+	if plano == "ufo" and ancora then
+		-- de baixo, na frente: cabe o disco, o feixe e quem está subindo nele
+		return CFrame.lookAt(ancora + Vector3.new(2.5, -1, 12), ancora + Vector3.new(0, 8, 0)), 78
+	end
 	local raiz = rig and rig.Parent and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if plano == "base" or not raiz then
 		return CFrame.lookAt(POSICAO, ALVO), FOV
@@ -99,6 +105,13 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		mudar("roleta", nil, true)
 	elseif tipo == "foco" then
 		mudar("impacto", dados.rig, true, dados.dur)
+	elseif tipo == "fixo" then
+		fixoCF, fixoFov = dados.cf, dados.fov or 70
+		-- já no plano fixo (rolo andando): só atualiza a mira e a câmera desliza até ela
+		if plano ~= "fixo" then mudar("fixo", nil, true, dados.dur) end
+	elseif tipo == "ufo" then
+		ancora = dados.pos
+		mudar("ufo", nil, true, dados.dur)
 	elseif tipo == "foguete" then
 		mudar("foguete", dados.rig, false, 4)
 		local raiz = dados.rig and dados.rig:FindFirstChild("HumanoidRootPart")
@@ -116,7 +129,7 @@ end)
 -- visitante; se a câmera fosse passar da parede da casa (Z 1.5), fica na parede e abre o FOV pra compensar.
 local function ajustarEscala(cf: CFrame, fov: number): (CFrame, number)
 	local raiz = rig and rig.Parent and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not raiz or plano == "base" or plano == "voo" or plano == "foguete" then return cf, fov end
+	if not raiz or plano == "base" or plano == "voo" or plano == "foguete" or plano == "ufo" or plano == "fixo" then return cf, fov end
 	local s = (rig :: Model):GetScale()
 	-- mini: só chega um pouco mais perto (se enquadrar igual, ele parece do tamanho normal e perde a graça)
 	if s < 1 then s = 0.8 end
