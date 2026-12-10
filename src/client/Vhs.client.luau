@@ -71,7 +71,7 @@ local function texto(pos: UDim2, s: string): TextLabel
 	t.Font = Enum.Font.Code
 	t.TextScaled = true
 	t.TextXAlignment = Enum.TextXAlignment.Left
-	t.TextColor3 = Color3.fromRGB(200, 255, 210)
+	t.TextColor3 = Color3.fromRGB(235, 235, 235)
 	t.TextStrokeTransparency = 0.4
 	t.Text = s
 	t.Parent = area
