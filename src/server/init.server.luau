@@ -651,14 +651,18 @@ local function sortearSaida(): string
 	return s
 end
 
+-- distância do pivot até a base (o pivot do FBX pode não estar no pé do modelo)
+local function baseDe(obj: PVInstance): number
+	local bb, tam
+	if obj:IsA("Model") then bb, tam = obj:GetBoundingBox() else bb, tam = (obj :: BasePart).CFrame, (obj :: BasePart).Size end
+	return obj:GetPivot().Y - (bb.Y - tam.Y / 2)
+end
+
 -- BIGORNA: cai do céu na cabeça, o visitante fica achatado e depois voa
 local function bigorna(rig: Model)
 	local obj: PVInstance = Modelos.clonar("Bigorna")
 		or peca(Enum.PartType.Block, Vector3.new(3, 2.2, 1.8), Color3.fromRGB(45, 45, 52), Enum.Material.Metal)
-	-- distância do pivot até a base (o pivot do FBX pode não estar no pé do modelo)
-	local bb, tam
-	if obj:IsA("Model") then bb, tam = obj:GetBoundingBox() else bb, tam = (obj :: BasePart).CFrame, (obj :: BasePart).Size end
-	local base = obj:GetPivot().Y - (bb.Y - tam.Y / 2)
+	local base = baseDe(obj)
 	local giro = CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
 	local function topoDoRig(): number
 		local cf, sz = rig:GetBoundingBox()
@@ -686,6 +690,59 @@ local function bigorna(rig: Model)
 	task.wait(0.6)
 	if rig.Parent then arremessar(rig, 1.2) end
 	Debris:AddItem(obj, 2.5)
+end
+
+-- FOGUETE: o visitante é amarrado num foguete nas costas, o pavio queima e ele sobe girando até explodir.
+-- Sem rig (turbo com aprovado), o foguete sobe vazio.
+local function foguete(rig: Model?, gemeo: Model?)
+	local obj: PVInstance = Modelos.clonar("Foguete")
+		or peca(Enum.PartType.Cylinder, Vector3.new(10, 2.4, 2.4), Color3.fromRGB(220, 40, 40), Enum.Material.SmoothPlastic)
+	if obj:IsA("BasePart") then obj.CFrame = CFrame.Angles(0, 0, math.rad(90)) end -- cilindro em pé
+	local chama = obj:FindFirstChild("Chama", true) :: BasePart?
+	local transpChama = chama and chama.Transparency or 0
+	if chama then chama.Transparency = 1 end
+	local cf, sz
+	if rig and rig.Parent then cf, sz = rig:GetBoundingBox() else cf, sz = CFrame.new(Config.MARCA), Vector3.new(0, 6, 0) end
+	local inicio = Vector3.new(cf.X, cf.Y - sz.Y / 2 + baseDe(obj), cf.Z - 1.3) -- nas costas (o visitante olha pra +Z)
+	local giroBase = obj:GetPivot().Rotation
+	obj:PivotTo(CFrame.new(inicio) * giroBase)
+	obj.Parent = workspace
+	local presos: { [Model]: CFrame } = {}
+	for _, r in { rig, gemeo } do
+		if r and r.Parent then
+			for _, p in r:GetDescendants() do
+				if p:IsA("BasePart") then p.Anchored = true end
+			end
+			presos[r] = obj:GetPivot():ToObjectSpace(r:GetPivot())
+		end
+	end
+	Fx:FireAllClients("evento", { nome = "🚀 FOGUETE!", texto = rig and "passagem só de ida pra lua" or "ufa... subiu vazio" })
+	-- pavio: treme um pouco antes de acender
+	local t0 = os.clock()
+	while os.clock() - t0 < 0.9 do
+		local d = Vector3.new(rng:NextNumber(-0.08, 0.08), 0, rng:NextNumber(-0.08, 0.08))
+		obj:PivotTo(CFrame.new(inicio + d) * giroBase)
+		for r, rel in presos do if r.Parent then r:PivotTo(obj:GetPivot() * rel) end end
+		task.wait()
+	end
+	if chama then chama.Transparency = transpChama end
+	Fx:FireAllClients("terremoto", {})
+	t0 = os.clock()
+	while true do
+		local t = os.clock() - t0
+		if t > 2.6 then break end
+		local cfAgora = CFrame.new(inicio + Vector3.new(0, 6 * t + 22 * t * t, 0)) * CFrame.Angles(0, t * t * 9, 0) * giroBase
+		obj:PivotTo(cfAgora)
+		for r, rel in presos do if r.Parent then r:PivotTo(cfAgora * rel) end end
+		task.wait()
+	end
+	local boom = Instance.new("Explosion")
+	boom.Position = obj:GetPivot().Position
+	boom.BlastPressure = 0
+	boom.DestroyJointRadiusPercent = 0
+	boom.Parent = workspace
+	obj:Destroy()
+	for r in presos do r:Destroy() end
 end
 
 -- FURA-FILA: um andarilho passa correndo pela fila e é arremessado antes de chegar na janela
@@ -855,7 +912,7 @@ while true do
 		-- roleta: zona HUMANO = [0, chance]; o ponteiro para no resultado já decidido
 		local c = laudo.chance
 		if evento == "turbo" then
-			Fx:FireAllClients("evento", { nome = "LANÇAMENTO TURBO!", texto = "se reprovar, vai pra lua" })
+			Fx:FireAllClients("evento", { nome = "LANÇAMENTO TURBO!", texto = "se reprovar, vai de foguete pra lua" })
 		end
 		local alvo
 		local quase = rng:NextNumber() < Config.CHANCE_QUASE
@@ -896,6 +953,7 @@ while true do
 		print(aprovado and "HUMANO" or "VISITANTE", laudo.roblox, laudo.preco, laudo.classe, math.floor(c * 100) .. "%")
 
 		if aprovado then
+			if evento == "turbo" then task.spawn(foguete, nil, nil) end
 			balao(rig, sortear(Config.FALAS_APROVADO), Config.TEMPO_VEREDITO)
 			task.spawn(function()
 				-- passinho do Jamal: dança ali e sai de cena ainda dançando (a dança fica por cima do andar)
@@ -917,8 +975,12 @@ while true do
 			if fila[1] then animar(fila[1], Config.ANIM_RIR, 2) end
 			task.wait(Config.FREEZE) -- freeze frame: segura um instante antes do impulso
 			-- gancho do veredito: o turbo já foi anunciado, então ele sempre sai voando
-			local saida = evento == "turbo" and "voo" or sortearSaida()
-			if saida == "bigorna" then
+			-- o turbo anunciou "se reprovar, vai pra lua": aí é sempre de foguete
+			local saida = evento == "turbo" and "foguete" or sortearSaida()
+			if saida == "foguete" then
+				print("saida: foguete")
+				foguete(rig, gemeo)
+			elseif saida == "bigorna" then
 				print("saida: bigorna")
 				if gemeo then task.spawn(bigorna, gemeo) end
 				bigorna(rig)
