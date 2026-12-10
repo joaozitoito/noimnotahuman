@@ -89,6 +89,8 @@ return {
 	-- reação na hora a cada presente (moedas do presente, não somadas)
 	PRESENTE_TERREMOTO = 30, -- tela treme e a fila pula
 	PRESENTE_CHUVA = 500, -- chuva de ouro na hora
+	PRESENTE_UFO = 20, -- UFO abduz quem está na janela e quem mandou rouba a vez
+	PRESENTE_ROLO = 100, -- ROLO COMPRESSOR atropela a fila inteira
 	-- barra de HYPE: moedas enchem, cai devagar; cheia = MODO CAOS (evento em todo visitante)
 	HYPE_META = 150,
 	HYPE_CAI = 1, -- moedas por segundo que a barra perde
@@ -97,6 +99,8 @@ return {
 	DICAS = { -- rodam embaixo do mural da fila
 		"comenta seu NICK do Roblox pra entrar na fila",
 		"🎁 presente = fura-fila e roleta maluca",
+		"🛸 20 moedas = UFO rouba a vez de quem tá na janela",
+		"🚧 100 moedas = ROLO COMPRESSOR na fila",
 		"❤️ curtidas enchem a barra do APAGÃO",
 	},
 

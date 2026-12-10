@@ -384,6 +384,110 @@ end
 table.insert(fila, novoVisitante(nil, lugarDaFila(1)))
 avancarFila()
 
+-- ===== eventos de presente (ideia das lives de "dig"): UFO e ROLO COMPRESSOR =====
+local function peca(forma: Enum.PartType, tam: Vector3, cor: Color3, material: Enum.Material, transp: number?): Part
+	local p = Instance.new("Part")
+	p.Shape = forma
+	p.Size = tam
+	p.Color = cor
+	p.Material = material
+	p.Transparency = transp or 0
+	p.Anchored = true
+	p.CanCollide = false
+	p.CastShadow = false
+	p.Parent = workspace
+	return p
+end
+
+local function suave(t: number): number
+	return t * t * (3 - 2 * t)
+end
+
+-- UFO: desce em cima de quem está na janela, puxa ele no feixe e vai embora (ele perde a vez)
+local ufoDe: string? = nil -- @ de quem mandou; o ciclo abduz o próximo que chegar na janela
+local function abduzir(rig: Model, quem: string)
+	local raiz = rig.PrimaryPart
+	if not raiz then return end
+	Fx:FireAllClients("evento", { nome = "🛸 ABDUÇÃO!", texto = "@" .. filtrar(quem) .. " roubou a vez" })
+	local base = raiz.Position
+	local deitado = CFrame.Angles(0, 0, math.rad(90)) -- cilindro do Roblox deita no X; em pé vira disco
+	local prato = peca(Enum.PartType.Cylinder, Vector3.new(1.2, 12, 12), Color3.fromRGB(150, 155, 165), Enum.Material.Metal)
+	local aro = peca(Enum.PartType.Cylinder, Vector3.new(0.5, 12.8, 12.8), Color3.fromRGB(80, 255, 120), Enum.Material.Neon)
+	local cupula = peca(Enum.PartType.Ball, Vector3.new(6, 6, 6), Color3.fromRGB(120, 230, 255), Enum.Material.Glass, 0.3)
+	local altura = 16
+	local feixe = peca(Enum.PartType.Cylinder, Vector3.new(altura + 3, 7, 7), Color3.fromRGB(80, 255, 120), Enum.Material.Neon, 1)
+	local function por(centro: Vector3, ang: number)
+		local cf = CFrame.new(centro) * CFrame.Angles(0, ang, 0)
+		prato.CFrame = cf * deitado
+		aro.CFrame = cf * CFrame.new(0, -0.4, 0) * deitado
+		cupula.CFrame = cf * CFrame.new(0, 1, 0)
+		feixe.CFrame = CFrame.new(centro - Vector3.new(0, (altura + 3) / 2, 0)) * deitado
+	end
+	local alto, parado = base + Vector3.new(0, 70, 0), base + Vector3.new(0, altura, 0)
+	local function mover(de: Vector3, ate: Vector3, dur: number, cada: ((number) -> ())?)
+		local t0 = os.clock()
+		while true do
+			local t = math.min((os.clock() - t0) / dur, 1)
+			por(de:Lerp(ate, suave(t)), os.clock() * 4)
+			if cada then cada(t) end
+			if t >= 1 then break end
+			task.wait()
+		end
+	end
+	mover(alto, parado, 1.2)
+	feixe.Transparency = 0.55
+	balao(rig, "ME SOLTAAA", 2)
+	raiz.Anchored = true
+	local pe = rig:GetPivot()
+	mover(parado, parado, 1.8, function(t)
+		if rig.Parent then rig:PivotTo(CFrame.new(pe.Position:Lerp(parado - Vector3.new(0, 2, 0), suave(t))) * CFrame.Angles(t * 6, t * 9, 0)) end
+	end)
+	rig:Destroy()
+	feixe.Transparency = 1
+	mover(parado, parado + Vector3.new(90, 50, -80), 0.8)
+	for _, p in { prato, aro, cupula, feixe } do p:Destroy() end
+end
+
+-- ROLO COMPRESSOR: passa pela trilha e arremessa a fila inteira; quem veio da live volta pra fila (na mesma ordem)
+local rolando = false
+local function roloCompressor(quem: string)
+	if rolando then return end
+	rolando = true
+	Fx:FireAllClients("evento", { nome = "🚧 ROLO COMPRESSOR!", texto = "@" .. filtrar(quem) .. " passou o rolo na fila" })
+	Fx:FireAllClients("terremoto", {})
+	local rolo = peca(Enum.PartType.Cylinder, Vector3.new(8, 5, 5), Color3.fromRGB(85, 85, 92), Enum.Material.Metal)
+	local cabine = peca(Enum.PartType.Block, Vector3.new(6, 4.5, 5), Color3.fromRGB(255, 190, 0), Enum.Material.SmoothPlastic)
+	local alvos = table.clone(fila) -- só quem estava na fila; quem nasce depois não é atropelado em loop
+	local atingidos, voltam = {}, {}
+	local z0, z1, dur = Config.MARCA.Z - 6, Config.SURGE_Z + 30, 3.2
+	local t0 = os.clock()
+	while true do
+		local t = math.min((os.clock() - t0) / dur, 1)
+		local z = z0 + (z1 - z0) * t
+		rolo.CFrame = CFrame.new(0, 2.5, z) * CFrame.Angles((z0 - z) / 2.5, 0, 0) -- gira conforme anda (raio 2,5)
+		cabine.CFrame = CFrame.new(0, 5, z + 4.5)
+		for _, r in alvos do
+			local raiz = r.PrimaryPart
+			if not atingidos[r] and r.Parent and raiz and raiz.Position.Z + 3 >= z then
+				atingidos[r] = true
+				local i = table.find(fila, r)
+				if i then table.remove(fila, i) end
+				local e = entradas[r]
+				entradas[r], laudos[r] = nil, nil
+				if e then table.insert(voltam, e) end
+				local placa = r:FindFirstChild("Plaquinha", true)
+				if placa then placa.Enabled = false end
+				arremessar(r)
+			end
+		end
+		if t >= 1 then break end
+		task.wait()
+	end
+	for i = #voltam, 1, -1 do Queue.devolver(voltam[i]) end
+	for _, p in { rolo, cabine } do p:Destroy() end
+	rolando = false
+end
+
 -- eventos da live (ou do simulador do Studio)
 local curtidas, apagaoPorLikes = 0, false
 local hype, caos = 0, 0 -- barra de HYPE (moedas) e quantos visitantes ainda vêm com evento garantido
@@ -440,6 +544,11 @@ Bridge.iniciar(function(e)
 			filaFaz("pula")
 		end
 		if moedas >= Config.PRESENTE_CHUVA then Fx:FireAllClients("chuva", { preco = moedas }) end
+		if moedas >= Config.PRESENTE_ROLO then
+			task.spawn(roloCompressor, user)
+		elseif moedas >= Config.PRESENTE_UFO then
+			ufoDe = user
+		end
 	elseif e.type == "like" then
 		local antes = curtidas
 		curtidas += e.likeCount or 0
@@ -598,6 +707,7 @@ while true do
 			dispensar(rig) -- alguém comentou enquanto o andarilho andava até a janela
 			continue
 		end
+
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
 		if evento == "gigante" then
 			Fx:FireAllClients("evento", { nome = "VISITANTE GIGANTE!", texto = "humano desse tamanho? sei não" })
@@ -690,6 +800,20 @@ while true do
 			-- APAGÃO: a luz cai bem na hora do resultado
 			Fx:FireAllClients("evento", { nome = "APAGÃO!", texto = "", apagao = Config.TEMPO_APAGAO, voz = "apagao" })
 			task.wait(Config.TEMPO_APAGAO)
+		end
+
+		if ufoDe and not (entradas[rig] and entradas[rig].tiktokUser == ufoDe) then
+			-- presente de UFO: bem na hora do veredito, quem está na janela é abduzido e perde a vez
+			-- (quem mandou já furou a fila com o presente; se for ele na janela, o UFO espera o próximo)
+			local quem = ufoDe :: string
+			ufoDe = nil
+			local entrada = entradas[rig]
+			entradas[rig] = nil
+			if entrada then Queue.saiu(entrada.tiktokUser) end
+			Fx:FireAllClients("scan", {}) -- some a HUD e a câmera fecha nele
+			abduzir(rig, quem)
+			task.wait(1)
+			continue
 		end
 
 		local ouro = aprovado and ((laudo.preco >= Config.OURO_MIN and rng:NextNumber() < Config.OURO_CHANCE) or moedas >= Config.PRESENTE_OURO)
