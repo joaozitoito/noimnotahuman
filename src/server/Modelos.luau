@@ -42,7 +42,8 @@ function Modelos.clonar(nome: string): Model?
 	local cores = CORES[nome] or {}
 	for _, p in m:GetDescendants() do
 		if p:IsA("BasePart") then
-			if cores[p.Name] then p.Color = cores[p.Name] end
+			local temTextura = p:FindFirstChildOfClass("SurfaceAppearance") or (p:IsA("MeshPart") and p.TextureID ~= "")
+			if cores[p.Name] and not temTextura then p.Color = cores[p.Name] end -- reimportado com textura do Blender: não pinta por cima
 			p.Anchored = true
 			p.CanCollide = false
 			p.CanTouch = false
