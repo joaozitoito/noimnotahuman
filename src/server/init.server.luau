@@ -1055,6 +1055,183 @@ local function chuvaDeBolas(rig: Model)
 	end
 end
 
+-- GAIOLA: cai do céu em volta dele quando chega na janela; devolve a função que suspende e tira a gaiola
+local function gaiola(rig: Model): () -> ()
+	local obj = Modelos.clonar("Gaiola")
+	local hrp = rig.PrimaryPart :: BasePart
+	if not obj or not hrp then return function() end end
+	local s = rig:GetScale()
+	obj:ScaleTo(math.max(s, 0.6))
+	local p = hrp.Position
+	local pousada = CFrame.new(p.X, chaoEm(p), p.Z) * CFrame.Angles(0, math.pi, 0) -- placa de frente pra câmera
+	obj:PivotTo(pousada + Vector3.new(0, 30, 0))
+	obj.Parent = workspace
+	Fx:FireAllClients("evento", { nome = "PRESO NA GAIOLA!", texto = "suspeito demais pra andar solto" })
+	local t0 = os.clock()
+	while os.clock() - t0 < 0.45 do
+		local k = (os.clock() - t0) / 0.45
+		obj:PivotTo(pousada + Vector3.new(0, 30 * (1 - k * k), 0))
+		task.wait()
+	end
+	obj:PivotTo(pousada)
+	Fx:FireAllClients("terremoto", {})
+	-- quica de leve no chão
+	t0 = os.clock()
+	while os.clock() - t0 < 0.3 do
+		obj:PivotTo(pousada + Vector3.new(0, math.sin((os.clock() - t0) / 0.3 * math.pi) * 0.6, 0))
+		task.wait()
+	end
+	obj:PivotTo(pousada)
+	balao(rig, "ME TIRA DAQUI", 1.6)
+	return function()
+		task.spawn(function()
+			local de = obj:GetPivot()
+			local t1 = os.clock()
+			while os.clock() - t1 < 0.5 do
+				local k = (os.clock() - t1) / 0.5
+				obj:PivotTo(de + Vector3.new(0, 40 * k * k, 0))
+				task.wait()
+			end
+			obj:Destroy()
+		end)
+	end
+end
+
+-- METEORO: risca o céu, cai do lado dele, abre cratera com brasa, terremoto e ele pula de susto
+local function meteoro(rig: Model)
+	local obj = Modelos.clonar("Meteoro")
+	local hrp = rig.PrimaryPart :: BasePart
+	if not obj or not hrp then return end
+	local lado = rng:NextNumber() < 0.5 and -1 or 1
+	-- atrás e um pouco do lado: a tela 9:16 é estreita, mais pro lado ficava fora do quadro
+	local p = hrp.Position + Vector3.new(lado * 3.5, 0, -8)
+	local centro = CFrame.new(p.X, chaoEm(p) + 0.1, p.Z)
+	obj:ScaleTo(0.6) -- cratera de 14 cobria a trilha inteira
+	obj:PivotTo(centro)
+	-- a pedra (com rastro e lava) desce na diagonal; a cratera só aparece no impacto
+	local pedra, cratera = {}, {}
+	for _, peca in obj:GetChildren() do
+		if peca:IsA("BasePart") then
+			if peca.Name == "Cratera" or peca.Name == "CrateraBrasa" then
+				cratera[peca] = peca.Transparency
+				peca.Transparency = 1
+			else
+				pedra[peca] = peca.CFrame
+			end
+		end
+	end
+	-- quase na vertical: o rastro do modelo é reto pra cima
+	local de = Vector3.new(-lado * 8, 70, -10)
+	local ate = Vector3.new(0, -5.1, 0) -- a pedra fica a ~5,4 do chão no modelo (escala 0,6): afunda até encostar
+	obj.Parent = workspace
+	Fx:FireAllClients("evento", { nome = "METEORO!", texto = "passou raspando" })
+	local t0 = os.clock()
+	while os.clock() - t0 < 0.7 do
+		local k = (os.clock() - t0) / 0.7
+		local off = de:Lerp(ate, k * k)
+		for peca, cf0 in pedra do peca.CFrame = cf0 + off end
+		task.wait()
+	end
+	-- impacto
+	for peca, cf0 in pedra do
+		peca.CFrame = cf0 + ate
+		if peca.Name == "Rastro" then peca.Transparency = 1 end
+	end
+	for peca, tr in cratera do peca.Transparency = tr end
+	Fx:FireAllClients("terremoto", {})
+	local fogo = Instance.new("Explosion")
+	fogo.Position = centro.Position
+	fogo.BlastPressure = 0
+	fogo.DestroyJointRadiusPercent = 0
+	fogo.BlastRadius = 0
+	fogo.Parent = workspace
+	-- pulo de susto (ancorado pra não sair andando) e encara a cratera
+	if rig.Parent then
+		balao(rig, "QUASE MORRI", 1.5)
+		hrp.Anchored = true
+		local pe = rig:GetPivot()
+		t0 = os.clock()
+		while rig.Parent and os.clock() - t0 < 0.45 do
+			local k = (os.clock() - t0) / 0.45
+			rig:PivotTo(pe + Vector3.new(0, math.sin(k * math.pi) * 2.5, 0))
+			task.wait()
+		end
+		if rig.Parent then
+			rig:PivotTo(pe)
+			hrp.Anchored = false
+		end
+	end
+	-- a brasa vai apagando e tudo some
+	task.wait(2.5)
+	for _ = 1, 10 do
+		for _, peca in obj:GetChildren() do
+			if peca:IsA("BasePart") and peca.Transparency < 1 then peca.Transparency = math.min(peca.Transparency + 0.1, 1) end
+		end
+		task.wait(0.05)
+	end
+	obj:Destroy()
+end
+
+-- DRONE: desce do lado da cabeça dele, liga o feixe de scan e varre durante a inspeção, depois vai embora
+local function drone(rig: Model, dur: number)
+	local obj = Modelos.clonar("Drone")
+	local hrp = rig.PrimaryPart :: BasePart
+	if not obj or not hrp then return end
+	local feixe = obj:FindFirstChild("Feixe") :: BasePart?
+	if feixe then feixe.Transparency = 1 end
+	local helices = {}
+	for _, peca in obj:GetChildren() do
+		if peca:IsA("BasePart") and peca.Name:sub(1, 6) == "Helice" then helices[peca] = obj:GetPivot():ToObjectSpace(peca.CFrame) end
+	end
+	local s = rig:GetScale()
+	local function cabeca(): Vector3
+		local cf, sz = rig:GetBoundingBox()
+		return cf.Position + Vector3.new(0, sz.Y / 2 - 0.8 * s, 0)
+	end
+	local lado = rng:NextNumber() < 0.5 and -1 or 1
+	-- do lado e um pouco atrás da cabeça: na frente ficava colado na câmera e saía do quadro
+	obj:ScaleTo(0.6)
+	local parado = cabeca() + Vector3.new(lado * 2.3 * s, 1.6 * s, -1.2 * s)
+	local function por(pos: Vector3, mira: Vector3, giro: number)
+		-- inclina só um pouco: o feixe do modelo já sai pra baixo (olhando direto ele ficava quase em pé)
+		local cf = CFrame.lookAt(pos, Vector3.new(mira.X, pos.Y - (pos.Y - mira.Y) * 0.35, mira.Z))
+		obj:PivotTo(cf)
+		for peca, rel in helices do
+			-- hélice gira no próprio centro, no eixo de cima do drone
+			local c = cf * rel
+			peca.CFrame = CFrame.new(c.Position) * cf.Rotation * CFrame.Angles(0, giro, 0) * cf.Rotation:Inverse() * c.Rotation
+		end
+	end
+	obj.Parent = workspace
+	Fx:FireAllClients("evento", { nome = "DRONE DE SEGURANÇA", texto = "escaneando de pertinho" })
+	local t0 = os.clock()
+	-- chega de cima
+	while os.clock() - t0 < 0.6 do
+		local k = suave((os.clock() - t0) / 0.6)
+		por(parado + Vector3.new(0, 25 * (1 - k), 0), cabeca(), os.clock() * 40)
+		task.wait()
+	end
+	-- varre da cabeça aos pés
+	if feixe then feixe.Transparency = 0.55 end
+	t0 = os.clock()
+	while rig.Parent and os.clock() - t0 < dur do
+		local t = os.clock() - t0
+		local alvo = cabeca() - Vector3.new(0, (math.sin(t * 3) * 0.5 + 0.5) * 3.5 * s, 0)
+		por(parado + Vector3.new(0, math.sin(t * 5) * 0.15, 0), alvo, os.clock() * 40)
+		task.wait()
+	end
+	if feixe then feixe.Transparency = 1 end
+	-- vai embora pro alto
+	local de = obj:GetPivot().Position
+	t0 = os.clock()
+	while os.clock() - t0 < 0.6 do
+		local k = (os.clock() - t0) / 0.6
+		por(de + Vector3.new(lado * 10 * k, 30 * k * k, -10 * k), de + Vector3.new(lado * 20, 10, -20), os.clock() * 40)
+		task.wait()
+	end
+	obj:Destroy()
+end
+
 -- CADÊ O VISITANTE?: some por um instante e volta
 local function sumir(rig: Model, dur: number)
 	local antes = {}
@@ -1107,6 +1284,7 @@ while true do
 		end
 
 		virarPara(rig, Vector3.new(0, 3, 10)) -- de frente pra janela (câmera)
+		local soltarGaiola: (() -> ())? = nil
 		if evento == "gigante" then
 			Fx:FireAllClients("evento", { nome = "VISITANTE GIGANTE!", texto = "humano desse tamanho? sei não" })
 			mudarTamanho(rig, Config.ESCALA_GIGANTE)
@@ -1126,6 +1304,7 @@ while true do
 			g.PrimaryPart:SetNetworkOwner(nil)
 			gemeo = g
 		end
+		if evento == "gaiola" then soltarGaiola = gaiola(rig) end
 		if evento == "pergunta" then
 			-- PERGUNTA DE SEGURANÇA: a faixa pergunta, o visitante responde besteira
 			local q = sortear(Config.PERGUNTAS)
@@ -1146,6 +1325,7 @@ while true do
 
 		-- holograma azul na plataforma enquanto o laudo termina de chegar
 		Fx:FireAllClients("scan", { rig = rig })
+		if evento == "drone" then task.spawn(drone, rig, Config.TEMPO_SCAN + Config.TEMPO_INSPECAO) end
 		local espera = os.clock() + math.max(Config.TEMPO_SCAN, 2)
 		task.wait(Config.TEMPO_SCAN)
 		while not laudos[rig] and os.clock() < espera do task.wait(0.1) end
@@ -1173,6 +1353,11 @@ while true do
 		elseif evento == "bolas" then
 			Fx:FireAllClients("evento", { nome = "CHOVEU BOLA!", texto = "quem jogou isso?" })
 			task.spawn(chuvaDeBolas, rig)
+		elseif evento == "meteoro" then
+			task.spawn(function()
+				task.wait(0.8) -- deixa a grade de itens aparecer antes
+				meteoro(rig)
+			end)
 		end
 		-- enquanto é inspecionado: olha em volta (mais comum), acena, aponta ou ri de nervoso
 		-- na festa ele dança junto com a fila (antes ficava parado olhando enquanto todo mundo dançava)
@@ -1213,11 +1398,13 @@ while true do
 			entradas[rig] = nil
 			if entrada then Queue.saiu(entrada.tiktokUser) end
 			Fx:FireAllClients("scan", {}) -- some a HUD e a câmera fecha nele
+			if soltarGaiola then soltarGaiola() end
 			abduzir(rig, quem)
 			task.wait(1)
 			continue
 		end
 
+		if soltarGaiola then soltarGaiola() end
 		local ouro = aprovado and ((laudo.preco >= Config.OURO_MIN and rng:NextNumber() < Config.OURO_CHANCE) or moedas >= Config.PRESENTE_OURO)
 		Fx:FireAllClients("veredito", { aprovado = aprovado, ouro = ouro, rig = rig, preco = laudo.preco })
 		local entrada = entradas[rig]

@@ -87,6 +87,7 @@ return {
 	EVENTOS_PESO = {
 		pergunta = 3, festa = 3, bolas = 3, maluca = 3,
 		furafila = 2, gigante = 2, mini = 2, gemeo = 2, invisivel = 2, turbo = 2,
+		gaiola = 2, meteoro = 2, drone = 2,
 		apagao = 1,
 	},
 	FAMILIA = { gigante = "tamanho", mini = "tamanho" }, -- mesma família não sai em seguida
