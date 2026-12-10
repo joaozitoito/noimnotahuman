@@ -15,7 +15,7 @@ local rng = Random.new()
 -- plano atual: "base" | "chegada" | "scan" | "laudo" | "roleta" | "heroi" | "voo"
 -- cada plano tem variações (VARIAS); sorteia uma diferente da última vez, pra não filmar todo visitante igual
 -- poucas e suaves: o usuário achou muita troca "too much" (10/12); roleta e voo ficam com o plano original
-local VARIAS = { chegada = 2, scan = 2, laudo = 2, heroi = 2 }
+local VARIAS = { scan = 2, laudo = 2, heroi = 2 } -- chegada: a câmera baixa pegava a plaquinha enorme e perdia o visitante
 local ultimaVar: { [string]: number } = {}
 local plano, rig, inicio, corte, var = "base", nil :: Model?, 0, false, 1
 local vez = 0
