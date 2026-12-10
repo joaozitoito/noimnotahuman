@@ -9,6 +9,7 @@ local TextService = game:GetService("TextService")
 local Evaluator = require(script.Evaluator)
 local Queue = require(script.Queue)
 local Bridge = require(script.Bridge)
+local Modelos = require(script.Modelos)
 
 -- servidor manda, cliente desenha (laudo, roleta, carimbo)
 local Fx = Instance.new("RemoteEvent")
@@ -605,16 +606,85 @@ sincronizarFila()
 task.wait(1)
 
 -- eventos aleatórios do ciclo (Config.EVENTO_CHANCE); o cliente mostra a faixa e os efeitos
-local EVENTOS = { "pergunta", "apagao", "maluca", "furafila", "gigante", "mini", "festa", "turbo", "gemeo", "invisivel", "bolas" }
-local ultimoEvento
+-- diretor de eventos: sorteio por peso (Config.EVENTOS_PESO), sem repetir nos últimos 3 visitantes
+-- nem a mesma família (Config.FAMILIA) em seguida
+local recentes: { string } = {}
+local function sortearPeso(pesos: { [string]: number }, pode: (string) -> boolean): string?
+	local total = 0
+	for nome, peso in pesos do
+		if pode(nome) then total += peso end
+	end
+	if total <= 0 then return nil end
+	local r = rng:NextNumber() * total
+	for nome, peso in pesos do
+		if pode(nome) then
+			r -= peso
+			if r <= 0 then return nome end
+		end
+	end
+	return nil
+end
+
 local function sortearEvento(): string?
 	local emCaos = caos > 0
 	if emCaos then caos -= 1 end
 	if not emCaos and rng:NextNumber() >= Config.EVENTO_CHANCE then return nil end
-	local e
-	repeat e = sortear(EVENTOS) until e ~= ultimoEvento
-	ultimoEvento = e
+	local ultimo = recentes[#recentes]
+	local famUltimo = ultimo and Config.FAMILIA[ultimo]
+	local e = sortearPeso(Config.EVENTOS_PESO, function(nome)
+		return not table.find(recentes, nome) and not (famUltimo and Config.FAMILIA[nome] == famUltimo)
+	end)
+	if e then
+		table.insert(recentes, e)
+		if #recentes > 3 then table.remove(recentes, 1) end
+	end
 	return e
+end
+
+-- jeito de sair do reprovado: o mesmo jeito especial não sai duas vezes seguidas
+local ultimaSaida = "voo"
+local function sortearSaida(): string
+	local s = sortearPeso(Config.SAIDAS, function(nome)
+		return nome == "voo" or nome ~= ultimaSaida
+	end) or "voo"
+	ultimaSaida = s
+	return s
+end
+
+-- BIGORNA: cai do céu na cabeça, o visitante fica achatado e depois voa
+local function bigorna(rig: Model)
+	local obj: PVInstance = Modelos.clonar("Bigorna")
+		or peca(Enum.PartType.Block, Vector3.new(3, 2.2, 1.8), Color3.fromRGB(45, 45, 52), Enum.Material.Metal)
+	-- distância do pivot até a base (o pivot do FBX pode não estar no pé do modelo)
+	local bb, tam
+	if obj:IsA("Model") then bb, tam = obj:GetBoundingBox() else bb, tam = (obj :: BasePart).CFrame, (obj :: BasePart).Size end
+	local base = obj:GetPivot().Y - (bb.Y - tam.Y / 2)
+	local giro = CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
+	local function topoDoRig(): number
+		local cf, sz = rig:GetBoundingBox()
+		return cf.Y + sz.Y / 2
+	end
+	local x, z = rig.PrimaryPart.Position.X, rig.PrimaryPart.Position.Z
+	local chao = topoDoRig() + base
+	obj:PivotTo(CFrame.new(x, chao + 40, z) * giro)
+	obj.Parent = workspace
+	Fx:FireAllClients("evento", { nome = "BIGORNA!", texto = "direto do céu na cabeça" })
+	local t0 = os.clock()
+	while true do -- queda acelerando (y = 40 * (1 - t²))
+		local k = math.min((os.clock() - t0) / 0.55, 1)
+		obj:PivotTo(CFrame.new(x, chao + 40 * (1 - k * k), z) * giro)
+		if k >= 1 then break end
+		task.wait()
+	end
+	Fx:FireAllClients("terremoto", {})
+	if rig.Parent then
+		rig:ScaleTo(0.55) -- achatado (o Roblox só escala por igual)
+		rig:PivotTo(rig:GetPivot() - Vector3.new(0, 0.45 * 3, 0))
+		obj:PivotTo(CFrame.new(x, topoDoRig() + base, z) * giro)
+	end
+	task.wait(0.6)
+	if rig.Parent then arremessar(rig, 1.2) end
+	Debris:AddItem(obj, 2.5)
 end
 
 -- FURA-FILA: um andarilho passa correndo pela fila e é arremessado antes de chegar na janela
@@ -844,8 +914,15 @@ while true do
 			-- o próximo da fila ri da cara dele
 			if fila[1] then animar(fila[1], Config.ANIM_RIR, 2) end
 			task.wait(Config.FREEZE) -- freeze frame: segura um instante antes do impulso
-			arremessar(rig, evento == "turbo" and Config.TURBO_VOO or nil)
-			if gemeo then arremessar(gemeo, evento == "turbo" and Config.TURBO_VOO or nil) end
+			-- gancho do veredito: o turbo já foi anunciado, então ele sempre sai voando
+			local saida = evento == "turbo" and "voo" or sortearSaida()
+			if saida == "bigorna" then
+				if gemeo then task.spawn(bigorna, gemeo) end
+				bigorna(rig)
+			else
+				arremessar(rig, evento == "turbo" and Config.TURBO_VOO or nil)
+				if gemeo then arremessar(gemeo, evento == "turbo" and Config.TURBO_VOO or nil) end
+			end
 		end
 		task.wait(Config.TEMPO_VEREDITO)
 	end

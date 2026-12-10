@@ -83,6 +83,15 @@ return {
 	-- eventos novos (update de interação)
 	ESCALA_GIGANTE = 1.7,
 	ESCALA_MINI = 0.45,
+	-- diretor de eventos: peso 3 = comum, 2 = incomum, 1 = raro; não repete nos últimos 3 visitantes
+	EVENTOS_PESO = {
+		pergunta = 3, festa = 3, bolas = 3, maluca = 3,
+		furafila = 2, gigante = 2, mini = 2, gemeo = 2, invisivel = 2, turbo = 2,
+		apagao = 1,
+	},
+	FAMILIA = { gigante = "tamanho", mini = "tamanho" }, -- mesma família não sai em seguida
+	-- jeito de sair do reprovado (modelos do Blender em ReplicatedStorage > Eventos)
+	SAIDAS = { voo = 3, bigorna = 1 },
 	TURBO_VOO = 2.2, -- LANÇAMENTO TURBO: reprovado voa tantas vezes mais forte
 	BOLAS = 18, -- CHOVEU BOLA
 
