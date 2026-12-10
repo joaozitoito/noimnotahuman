@@ -1,4 +1,4 @@
--- Interação com a live: faixa grande a cada presente, medidores (curtidas até o APAGÃO e HYPE),
+-- Interação com a live: faixa grande a cada presente (agradecimento, sem preço nem recompensa),
 -- mural "entrou na fila / seguiu", dicas do que comentar
 -- e os efeitos rápidos (brilho em quem mandou presente, terremoto, festa).
 -- Tudo dentro da área 9:16, longe da faixa direita (botões do TikTok).
@@ -76,27 +76,6 @@ local function pop(s: UIScale, de: number, dur: number)
 	tween(s, dur, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
--- barra com rótulo por cima; devolve (preenchimento, rótulo)
-local function barra(pos: UDim2, size: UDim2, cor: Color3): (Frame, TextLabel, Frame)
-	local f = caixa(area, pos, size)
-	local cheio = Instance.new("Frame")
-	cheio.BackgroundColor3 = cor
-	cheio.BorderSizePixel = 0
-	cheio.Size = UDim2.fromScale(0, 1)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.3, 0)
-	c.Parent = cheio
-	cheio.Parent = f
-	local r = texto(f, UDim2.fromScale(0.04, 0.1), UDim2.fromScale(0.92, 0.8), Color3.new(1, 1, 1))
-	r.ZIndex = 2
-	return cheio, r, f
-end
-
--- ===== medidores (faixa fina entre o topo do TikTok e a ficha) =====
-local likeCheio, likeRotulo = barra(UDim2.fromScale(0.04, 0.128), UDim2.fromScale(0.4, 0.032), ROSA)
-local hypeCheio, hypeRotulo, hypeCaixa = barra(UDim2.fromScale(0.46, 0.128), UDim2.fromScale(0.4, 0.032), OURO)
-local hypeEscala = escala(hypeCaixa)
-
 -- ===== mural (lado esquerdo, embaixo da faixa de evento) =====
 local MURAL_LINHAS = 4
 local mural = Instance.new("Frame")
@@ -144,112 +123,6 @@ task.spawn(function()
 		dica.TextTransparency = 1
 		tween(dica, 0.3, { TextTransparency = 0 })
 		task.wait(7)
-	end
-end)
-
--- ===== tabelinha de presentes (rodapé, abaixo da roleta) =====
--- entra deslizando a cada TABELA_CADA s e fica TABELA_DUR s; valores lidos do Config pra nunca desatualizar
-local TABELA_CADA, TABELA_DUR = 40, 8
-local tabela = caixa(area, UDim2.fromScale(0.5, 1.2), UDim2.fromScale(0.92, 0.112))
-tabela.AnchorPoint = Vector2.new(0.5, 1)
-tabela.BackgroundTransparency = 0.12
-tabela.ZIndex = 25
-do
-	local aro = Instance.new("UIStroke")
-	aro.Color = OURO
-	aro.Thickness = 2
-	aro.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	aro.Parent = tabela
-	local c = tabela:FindFirstChildOfClass("UICorner")
-	if c then c.CornerRadius = UDim.new(0.12, 0) end
-end
-local titulo = texto(tabela, UDim2.fromScale(0.25, -0.16), UDim2.fromScale(0.5, 0.2), OURO)
-titulo.Text = "⚡ EVENTOS DA LIVE ⚡" -- neutro: só a lista, sem pedir presente
-titulo.ZIndex = 27
-local itensTabela = {
-	{ 1, "⏩", "FURA-FILA" },
-	{ Config.PRESENTE_MALUCA, "🎡", "MALUCA" },
-	{ Config.PRESENTE_DRONE, "🚁", "DRONE" },
-	{ Config.PRESENTE_UFO, "🛸", "UFO" },
-	{ Config.PRESENTE_TERREMOTO, "🌋", "TREME" },
-	{ Config.PRESENTE_METEORO, "☄️", "METEORO" },
-	{ Config.PRESENTE_GARANTIDO, "✅", "PASSA" },
-	{ Config.PRESENTE_ROLO, "🚧", "ROLO" },
-	{ Config.PRESENTE_CATAPULTA, "🎯", "CATAPULTA" },
-	{ Config.PRESENTE_FOGUETE, "🚀", "FOGUETE" },
-	{ Config.PRESENTE_CHUVA, "🌟", "CINEMA" },
-	{ Config.LIKES_APAGAO, "❤️", "APAGÃO", true }, -- curtidas, não moedas
-}
-local nomesTabela: { TextLabel } = {}
--- todos os nomes no tamanho do que mais encolheu (CATAPULTA): antes cada um tinha um tamanho
-local function igualarNomes()
-	local menor = math.huge
-	for _, n in nomesTabela do
-		local c = n:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
-		c.MaxTextSize = 100
-	end
-	task.wait() -- deixa o TextScaled recalcular
-	for _, n in nomesTabela do
-		if n.TextBounds.Y > 1 then menor = math.min(menor, n.TextBounds.Y) end
-	end
-	if menor == math.huge then return end
-	for _, n in nomesTabela do
-		(n:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MaxTextSize = math.floor(menor)
-	end
-end
-local COLS = 4
-local linhasTabela = math.ceil(#itensTabela / COLS)
-for i, it in itensTabela do
-	local col, lin = (i - 1) % COLS, (i - 1) // COLS
-	local cel = Instance.new("Frame")
-	cel.BackgroundTransparency = 1
-	cel.Position = UDim2.fromScale(0.015 + col * 0.2425, 0.1 + lin * (0.84 / linhasTabela))
-	cel.Size = UDim2.fromScale(0.235, 0.84 / linhasTabela - 0.04)
-	cel.ZIndex = 26
-	cel.Parent = tabela
-	-- selo amarelo com o valor
-	local selo = Instance.new("TextLabel")
-	selo.BackgroundColor3 = it[4] and ROSA or OURO
-	selo.BorderSizePixel = 0
-	selo.Size = UDim2.fromScale(0.3, 1)
-	selo.Font = Enum.Font.GothamBlack
-	selo.TextScaled = true
-	selo.TextColor3 = FUNDO
-	selo.Text = it[4] and ("❤" .. it[1]) or tostring(it[1])
-	selo.ZIndex = 27
-	local sc = Instance.new("UICorner")
-	sc.CornerRadius = UDim.new(0.35, 0)
-	sc.Parent = selo
-	selo.Parent = cel
-	local nome = texto(cel, UDim2.fromScale(0.32, 0.05), UDim2.fromScale(0.68, 0.9), Color3.new(1, 1, 1))
-	nome.TextXAlignment = Enum.TextXAlignment.Left
-	nome.TextWrapped = false -- uma linha só; o tamanho é igualado em todos depois
-	nome.Text = it[2] .. " " .. it[3]
-	nome.ZIndex = 27
-	local limite = Instance.new("UITextSizeConstraint")
-	limite.Parent = nome
-	table.insert(nomesTabela, nome)
-end
-local tabelaFora = UDim2.fromScale(0.5, 1.2)
--- na altura da roleta (que não está na tela quando ela entra), logo acima da caixa do laudo (0.68):
--- no rodapé os comentários do TikTok cobriam
-local tabelaDentro = UDim2.fromScale(0.5, 0.672)
-local cinematicaAte = 0 -- presente caro: a cinemática toma a tela, a tabela não entra
-local roletaAte = 0 -- a roleta desce até perto do rodapé: a tabela sai enquanto ela gira
-task.spawn(function()
-	task.wait(12)
-	while true do
-		-- espera um momento livre (sem cinemática nem roleta) e fica TABELA_DUR, saindo antes se a roleta vier
-		while os.clock() < cinematicaAte or os.clock() < roletaAte do task.wait(0.5) end
-		tween(dica, 0.2, { TextTransparency = 1, TextStrokeTransparency = 1 }) -- a dica fica bem no título
-		tabela.Position = UDim2.fromScale(0.5, 1.2)
-		task.spawn(igualarNomes)
-		tween(tabela, 0.45, { Position = tabelaDentro }, Enum.EasingStyle.Back)
-		local fim = os.clock() + TABELA_DUR
-		while os.clock() < fim and os.clock() >= roletaAte and os.clock() >= cinematicaAte do task.wait(0.2) end
-		tween(tabela, 0.35, { Position = tabelaFora })
-		tween(dica, 0.3, { TextTransparency = 0, TextStrokeTransparency = 0 })
-		task.wait(TABELA_CADA)
 	end
 end)
 
@@ -303,7 +176,7 @@ local function proximoPresente()
 		local cor = m >= Config.PRESENTE_CHUVA and OURO or (m >= Config.PRESENTE_TERREMOTO and VERDE or ROSA)
 		faixaAro.Color = cor
 		faixaNome.Text = "🎁 " .. d.quem
-		faixaMoedas.Text = m == 1 and "mandou 1 moeda!" or ("mandou " .. m .. " moedas!")
+		faixaMoedas.Text = "valeu pelo presente!"
 		faixaMoedas.TextColor3 = cor
 		faixa.Visible = true
 		faixa.Rotation = rng:NextNumber(-5, 5)
@@ -391,17 +264,8 @@ end
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
-	if tipo == "roleta" then
-		roletaAte = os.clock() + Config.TEMPO_ROLETA + Config.EXTRA_MALUCA + 2.5
-	elseif tipo == "veredito" then
-		roletaAte = os.clock() + 2 -- a roda ainda some uns 2 s depois do resultado
-	end
 	if tipo == "presente" then
-		if (dados.moedas or 0) >= Config.CINEMATICA_NIVEIS[1].min then
-			cinematicaAte = os.clock() + 15
-			tween(tabela, 0.2, { Position = tabelaFora })
-			return
-		end -- presente caro tem cinemática própria (Cinematica.client)
+		if (dados.moedas or 0) >= Config.CINEMATICA_NIVEIS[1].min then return end -- presente caro tem cinemática própria (Cinematica.client)
 		if #filaPresentes < 6 then table.insert(filaPresentes, dados) end -- chuva de rosas: não atrasa minutos
 		task.spawn(proximoPresente)
 	elseif tipo == "mural" then
@@ -412,20 +276,5 @@ Fx.OnClientEvent:Connect(function(tipo: string, dados: any)
 		terremoto()
 	elseif tipo == "festa" then
 		task.spawn(festa, dados.dur or 4)
-	elseif tipo == "medidores" then
-		local c, mc = dados.curtidas or 0, math.max(dados.metaCurtidas or 1, 1)
-		tween(likeCheio, 0.4, { Size = UDim2.fromScale(math.clamp(c / mc, 0, 1), 1) })
-		likeRotulo.Text = "❤️ " .. (mc - c) .. " curtidas pro APAGÃO"
-		local h, mh = dados.hype or 0, math.max(dados.metaHype or 1, 1)
-		if (dados.caos or 0) > 0 then
-			hypeRotulo.Text = "🔥 MODO CAOS ×" .. dados.caos
-			hypeCheio.BackgroundColor3 = Color3.fromHSV((os.clock() * 0.5) % 1, 0.9, 1)
-			hypeCheio.Size = UDim2.fromScale(1, 1)
-		else
-			hypeRotulo.Text = "🔥 HYPE " .. math.floor(h / mh * 100) .. "%"
-			tween(hypeCheio, 0.4, { Size = UDim2.fromScale(math.clamp(h / mh, 0, 1), 1) })
-			hypeCheio.BackgroundColor3 = OURO
-			if h / mh > 0.75 then hypeEscala.Scale = 1 + math.sin(os.clock() * 12) * 0.05 else hypeEscala.Scale = 1 end
-		end
 	end
 end)

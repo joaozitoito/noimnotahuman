@@ -264,12 +264,9 @@ local function tocar(d: any)
 		task.spawn(fogos, cores, 6 * nivel)
 	end
 
-	-- contador de moedas + aro arco-íris no nível alto
-	local tConta = 1.2
-	local c0 = os.clock()
+	-- agradecimento + aro arco-íris no nível alto
 	while os.clock() - t0 < dur * 0.82 do
-		local k = math.clamp((os.clock() - c0) / tConta, 0, 1)
-		valor.Text = math.floor(moedas * suave(k)) .. " MOEDAS"
+		valor.Text = "VALEU!!" -- sem número de moedas na tela (regra do TikTok)
 		if nivel >= 4 then
 			local hue = (os.clock() * 0.7) % 1
 			selo.TextColor3 = Color3.fromHSV(hue, 0.7, 1)

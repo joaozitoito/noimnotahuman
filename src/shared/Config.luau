@@ -55,11 +55,7 @@ return {
 
 	-- presentes por valor (moedas somadas da pessoa); vale o maior degrau alcançado (tabelinha da live)
 	PRESENTE_MALUCA = 5, -- roleta maluca no julgamento dela
-	PRESENTE_BONUS = 30, -- +BONUS_CHANCE de ser aprovado
-	BONUS_CHANCE = 0.2,
-	PRESENTE_GARANTIDO = 99, -- aprovação garantida
 	PRESENTE_OURO = 500, -- aprovação + chuva de ouro
-	LIKES_APAGAO = 500, -- a cada tantas curtidas da live, o próximo julgamento tem APAGÃO
 
 	-- narração do porteiro: um mp3 só com as 29 falas (audio/porteiro.mp3); 0 = sem voz até subir o áudio
 	NARRACAO_ID = 112153333077865,
@@ -113,22 +109,14 @@ return {
 		{ min = 5000, dur = 10 },
 		{ min = 20000, dur = 13 }, -- Leão, Universo
 	},
-	-- barra de HYPE: moedas enchem, cai devagar; cheia = MODO CAOS (evento em todo visitante)
-	HYPE_META = 150,
-	HYPE_CAI = 1, -- moedas por segundo que a barra perde
-	CAOS_VISITANTES = 3,
 
-	DICAS = { -- rodam embaixo do mural da fila
+	DICAS = { -- rodam embaixo do mural da fila; nada de preço nem recompensa (regra do TikTok)
 		"comenta seu NICK do Roblox pra entrar na fila",
-		"1 moeda = fura-fila · 5 = roleta maluca",
-		"🚁 10 moedas = DRONE",
-		"🛸 20 moedas = UFO",
-		"☄️ 50 moedas = METEORO",
-		"🚧 100 moedas = ROLO COMPRESSOR",
-		"🎯 199 moedas = CATAPULTA",
-		"🚀 299 moedas = FOGUETE",
-		"❤️ curtidas enchem a barra do APAGÃO",
+		"o porteiro decide: HUMANO ou VISITANTE?",
+		"cada um que chega passa pelo scanner",
+		"comenta seu NICK e vê seu avatar na janela",
 	},
+
 
 	-- fila vazia: andarilhos (UserIds conhecidos); falhou carregar = avatar padrão
 	ANDARILHOS = { 1, 156, 261, 3, 16 },

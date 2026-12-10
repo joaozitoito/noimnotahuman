@@ -552,8 +552,6 @@ local function roloCompressor(quem: string)
 end
 
 -- eventos da live (ou do simulador do Studio)
-local curtidas, apagaoPorLikes = 0, false
-local hype, caos = 0, 0 -- barra de HYPE (moedas) e quantos visitantes ainda vêm com evento garantido
 
 -- o avatar de quem é esse @ do TikTok, se já está andando na trilha
 local function rigDe(user: string): Model?
@@ -592,7 +590,6 @@ Bridge.iniciar(function(e)
 	elseif e.type == "gift" then
 		local moedas = e.coins or 0
 		Queue.presente(user, moedas)
-		hype += moedas
 		task.spawn(function()
 			Fx:FireAllClients("presente", { quem = "@" .. filtrar(user), moedas = moedas, nome = e.giftName })
 		end)
@@ -625,34 +622,8 @@ Bridge.iniciar(function(e)
 		elseif moedas >= Config.PRESENTE_DRONE then
 			table.insert(dronePedidos, user)
 		end
-	elseif e.type == "like" then
-		local antes = curtidas
-		curtidas += e.likeCount or 0
-		if curtidas // Config.LIKES_APAGAO > antes // Config.LIKES_APAGAO then apagaoPorLikes = true end
 	elseif e.type == "follow" then
 		mural(user, " seguiu! ⭐")
-	end
-end)
-
--- medidores na tela (curtidas até o apagão, HYPE); manda sempre: quem entra no meio (anti-AFK) já recebe
-task.spawn(function()
-	while true do
-		task.wait(0.5)
-		hype = math.max(hype - Config.HYPE_CAI * 0.5, 0)
-		if hype >= Config.HYPE_META then
-			hype = 0
-			caos = Config.CAOS_VISITANTES
-			Fx:FireAllClients("evento", { nome = "🔥 MODO CAOS! 🔥", texto = "o hype estourou: evento em todo mundo" })
-			Fx:FireAllClients("terremoto", {})
-			filaFaz("danca")
-		end
-		Fx:FireAllClients("medidores", {
-			curtidas = curtidas % Config.LIKES_APAGAO,
-			metaCurtidas = Config.LIKES_APAGAO,
-			hype = hype,
-			metaHype = Config.HYPE_META,
-			caos = caos,
-		})
 	end
 end)
 
@@ -701,9 +672,7 @@ local function sortearPeso(pesos: { [string]: number }, pode: (string) -> boolea
 end
 
 local function sortearEvento(): string?
-	local emCaos = caos > 0
-	if emCaos then caos -= 1 end
-	if not emCaos and rng:NextNumber() >= Config.EVENTO_CHANCE then return nil end
+	if rng:NextNumber() >= Config.EVENTO_CHANCE then return nil end
 	local ultimo = recentes[#recentes]
 	local famUltimo = ultimo and Config.FAMILIA[ultimo]
 	local e = sortearPeso(Config.EVENTOS_PESO, function(nome)
@@ -1349,7 +1318,6 @@ while true do
 		local evento = sortearEvento()
 		if evento then print("evento:", evento) end -- pra conferir no Output se o diretor está sorteando
 		if moedas >= Config.PRESENTE_MALUCA then evento = "maluca" end -- presente: a roleta dele endoida
-		if apagaoPorLikes then evento, apagaoPorLikes = "apagao", false end
 		local droneDe = table.remove(dronePedidos, 1)
 		if droneDe and evento == "drone" then evento = nil end -- não sobe dois drones
 		local saidaForcada = table.remove(saidaPedidas, 1)
@@ -1409,13 +1377,7 @@ while true do
 		local laudo = laudos[rig] or Evaluator.avaliar(nil)
 		laudos[rig] = nil
 		local aprovado = laudo.aprovado
-		-- presente pesa no julgamento (tabelinha): +chance a partir de BONUS, garantido a partir de GARANTIDO
-		if moedas >= Config.PRESENTE_GARANTIDO then
-			aprovado = true
-		elseif moedas >= Config.PRESENTE_BONUS then
-			laudo.chance = math.min(laudo.chance + Config.BONUS_CHANCE, 0.98)
-			aprovado = rng:NextNumber() < laudo.chance
-		end
+		-- presente NÃO mexe no resultado (regra do TikTok: nada de recompensa por engajamento)
 
 		Fx:FireAllClients("laudo", laudo)
 		if evento == "furafila" then task.spawn(furaFila) end
