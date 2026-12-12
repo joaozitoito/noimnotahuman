@@ -62,7 +62,7 @@ return {
 	NARRACAO2_ID = 126639843402299, -- audio/porteiro2.mp3 (falas extras); 0 = só o primeiro
 	NARRACAO_VOLUME = 1,
 	FALA_PAUSA = 6, -- silêncio mínimo entre uma fala e outra
-	CTA_INTERVALO = 90, -- de tanto em tanto tempo o porteiro chama o chat (nick / presente)
+	CTA_INTERVALO = math.huge, -- desligado (TikTok): chamada repetida pro chat parecia live automática; 90 = volta
 
 	-- eventos aleatórios pra o ciclo não ser sempre igual (nunca o mesmo duas vezes seguidas)
 	EVENTO_CHANCE = 0.5,
@@ -120,6 +120,7 @@ return {
 
 	-- fila vazia: andarilhos (UserIds conhecidos); falhou carregar = avatar padrão
 	ANDARILHOS = { 1, 156, 261, 3, 16 },
+	ANDARILHO_PAUSA = 40, -- fila vazia: o próximo andarilho só aparece 40 s depois do anterior ir pra janela (menos cara de ciclo de máquina)
 	AMIGOS_DE = "rafaelcpret", -- andarilhos vêm da friendlist dessa conta; nil = só a lista acima
 	MAX_AMIGOS = 200,
 

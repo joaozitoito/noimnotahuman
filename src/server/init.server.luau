@@ -319,6 +319,7 @@ end
 -- a trilha mostra os 4 próximos: andarilho (amigo da friendlist) só tapa buraco; quem comenta passa sempre na frente dele.
 -- No máximo 1 andarilho por vez, só pra janela não ficar parada.
 local sincronizando = false
+local proximoAndarilho = 0
 local criandoHumano = 0 -- avatar de alguém da live carregando: ainda não está na fila, mas já tem prioridade
 
 local function humanoEsperando(): boolean
@@ -370,7 +371,7 @@ local function sincronizarFila()
 					r:Destroy()
 				end)
 			end
-		elseif not prox and not temAndarilho and #fila < Config.FILA_VISIVEL then
+		elseif not prox and not temAndarilho and #fila < Config.FILA_VISIVEL and os.clock() >= proximoAndarilho then
 			table.insert(fila, novoVisitante(nil))
 		else
 			break
@@ -1309,6 +1310,7 @@ while true do
 		continue
 	end
 	local rig = table.remove(fila, 1)
+	if rig and not entradas[rig] then proximoAndarilho = os.clock() + Config.ANDARILHO_PAUSA end
 	avancarFila()
 	task.spawn(sincronizarFila)
 	if not rig then task.wait(0.3) end
