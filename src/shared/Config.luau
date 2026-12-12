@@ -61,7 +61,7 @@ return {
 	NARRACAO_ID = 112153333077865,
 	NARRACAO2_ID = 126639843402299, -- audio/porteiro2.mp3 (falas extras); 0 = só o primeiro
 	NARRACAO_VOLUME = 1,
-	FALA_PAUSA = 6, -- silêncio mínimo entre uma fala e outra
+	FALA_PAUSA = 2, -- silêncio mínimo entre uma fala e outra (porteiro falante)
 	CTA_INTERVALO = math.huge, -- desligado (TikTok): chamada repetida pro chat parecia live automática; 90 = volta
 
 	-- eventos aleatórios pra o ciclo não ser sempre igual (nunca o mesmo duas vezes seguidas)

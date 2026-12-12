@@ -116,9 +116,9 @@ if voz2 then
 		table.insert(banco[f[1]], { voz2, math.max(f[2] - 0.1, 0), fim })
 	end
 end
--- respiro: depois de cada fala o porteiro fica quieto FALA_PAUSA s; momentos comuns só às vezes
+-- respiro: depois de cada fala o porteiro fica quieto FALA_PAUSA s; chance de falar em cada momento (1 = sempre)
 local CHANCE_FALA = {
-	chegada = 0.5, itens = 0.5, padrao = 0.8, roleta = 0.45, humano = 0.75, visitante = 0.75,
+	chegada = 1, itens = 1, padrao = 1, roleta = 1, humano = 1, visitante = 1,
 } -- eventos, fio, presente e chamada sempre
 local falaVez, ultimaFala, livreEm = 0, 0, 0
 local recentes: { [string]: { any } } = {} -- últimas falas de cada momento, pra não repetir
